@@ -8,7 +8,8 @@ from radar.providers.generic_mcp import GenericMcpMailProvider
 
 
 MAPPING = {
-    "search": {"tool": "gmail_search", "args": {"account": "123", "query": "{query}", "limit": "{max_results}"}, "parser": "json"},
+    "search": {"tool": "gmail_search", "args": {"account": "123", "query": "{query}", "limit": "{max_results}", "page_token": "{page_token}"},
+               "page_size": 20, "parser": "json"},
     "read": {"tool": "gmail_get", "args": {"account": "123", "message_id": "{message_id}"}, "parser": "json"},
 }
 
@@ -34,7 +35,7 @@ def test_id_only_search_reads_nested_headers_before_triage():
         "ab12", "ff11", "Dinner", "Friend <friend@example.test>", "me@example.test")
     assert mail.epoch == 1795953600 and mail.body == "Please confirm dinner."
     assert calls == [
-        ("apollo-gmail", "gmail_search", {"account": "123", "query": "in:inbox", "limit": 20}),
+        ("apollo-gmail", "gmail_search", {"account": "123", "query": "in:inbox", "limit": 20, "page_token": ""}),
         ("apollo-gmail", "gmail_get", {"account": "123", "message_id": "ab12"}),
     ]
 
@@ -45,3 +46,21 @@ def test_broker_reconnection_is_a_read_error_not_an_empty_mailbox():
         "apollo-gmail", MAPPING)
     with pytest.raises(ProviderError, match="connection required"):
         provider.search("in:inbox")
+
+
+def test_paged_search_collects_every_message_before_advancing_the_cursor():
+    pages = []
+
+    def call(_server, _tool, args, *, timeout):
+        pages.append(args)
+        start = 20 if args["page_token"] else 0
+        rows = [{"id": f"m{n}", "subject": f"Subject {n}", "from": "sender@example.test",
+                 "date": "Sun, 29 Nov 2026 12:00:00 +0000"} for n in range(start, min(start + args["limit"], 21))]
+        return {"ok": True, "result": {"messages": rows, **({"nextPageToken": "page-2"} if start == 0 else {})}}
+
+    provider = GenericMcpMailProvider(call, "apollo-gmail", MAPPING)
+    assert len(provider.search("in:inbox", max_results=100)) == 21
+    assert [row["limit"] for row in pages] == [20, 20]
+    assert [row["page_token"] for row in pages] == ["", "page-2"]
+    with pytest.raises(ProviderError, match="exceeds max_results"):
+        provider.search("in:inbox", max_results=20)
