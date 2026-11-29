@@ -77,7 +77,7 @@ Whatever the level, sending email always asks, and paying, booking, deploying an
   <img src="assets/rules.png" alt="Radar Attention rules tab with a searchable rule list and a full editor" width="860">
 </p>
 
-<p align="center"><sub>The Attention rules tab lets you search, create, edit and remove rules for notifications, investigations and replies.</sub></p>
+<p align="center"><sub>Each attention rule has a title and instructions for Hermes. Expand a rule to see its details, then edit or remove it.</sub></p>
 
 ## Quick start
 

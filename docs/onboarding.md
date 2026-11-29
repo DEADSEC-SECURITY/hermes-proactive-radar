@@ -159,7 +159,7 @@ Answer any notice with what you want changed and Radar stores it as a scoped pre
 
 One hour after starting, and then every 24 h, Radar looks for patterns in the signals (mail, GitHub, chat turns, job results). When it finds one worth automating you get an "Automate" proposal in the summary (it never runs on its own); accepting it creates a host cron that delivers in your chat and whose outputs come back to the radar; dismissing it silences it. `/radar patterns` shows what was detected.
 
-The Hermes Desktop panel loads on its own once the plugin is installed (Capabilities → Plugins → Rescan if it does not show up; the plugin must be in `plugins.enabled` for its backend to mount). Its Tasks tab groups work by status. Open a task for its summary and any decision that needs you; expand **More details** for context, drafts, source evidence, and job results. The message field opens when you choose to write to Hermes. The Attention rules tab lets you search and edit rules, with patterns listed below.
+The Hermes Desktop panel loads on its own once the plugin is installed (Capabilities → Plugins → Rescan if it does not show up; the plugin must be in `plugins.enabled` for its backend to mount). Its Tasks tab groups work by status. Open a task for its summary and any decision that needs you; expand **More details** for context, drafts, source evidence, and job results. The message field opens when you choose to write to Hermes. The Attention rules tab shows each rule's title and a two-line preview of its instructions; expand a rule to see its full instructions, behavior, conditions, and edit controls. Patterns appear below.
 
 ## 5. Check
 

@@ -2600,11 +2600,11 @@ class Store:
             db.execute(
                 """INSERT INTO preferences
                 (id, profile_key, owner_id, created_at, updated_at, revision, version, dimension, scope_json,
-                 effect, exceptions_json, instruction, origin, status, feedback_ref)
-                VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                 effect, exceptions_json, instruction, origin, status, feedback_ref, title)
+                VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (data["id"], *self._scope_values, now, now, version, data["dimension"],
                  canonical_json(data["scope"]), data["effect"], canonical_json(data["exceptions"]),
-                 data["instruction"], data["origin"], data["status"], feedback_ref),
+                 data["instruction"], data["origin"], data["status"], feedback_ref, data.get("title", "")),
             )
         return version
 

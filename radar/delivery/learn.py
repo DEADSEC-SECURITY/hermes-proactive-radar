@@ -105,14 +105,19 @@ def fallback_preference(text: str, context: dict[str, Any]) -> dict[str, Any]:
 
 def preference_from_fields(args: dict[str, Any]) -> dict[str, Any]:
     """Fields given directly (the ``radar_preference`` tool), validated the same way."""
+    instruction = args.get("instruction")
+    if not isinstance(instruction, str) or not instruction.strip() or len(instruction.strip()) > 2000:
+        raise ValueError("instruction must contain 1–2000 characters")
     raw = {
         "applies": True, "effect": args.get("effect"), "dimension": args.get("dimension") or "notification",
         "scope": args.get("scope") if isinstance(args.get("scope"), dict) else {}, "exceptions": args.get("exceptions") or [],
-        "instruction": args.get("instruction") or "",
+        "instruction": instruction,
     }
     data = validate_learned(raw, fallback_text="")
     if data is None or not data["instruction"]:
         raise ValueError("instruction and effect are required")
+    # Explicit rules may contain a full, multiline prompt; the learned-rule limit is only for model output.
+    data["instruction"] = instruction.strip()
     return data
 
 
@@ -126,7 +131,8 @@ def store_preference(store: Any, data: dict[str, Any], *, origin: str, now_dt: d
     history = store.preference_history(pid)
     current = int(history[-1]["version"]) if history else 0
     record = new_preference(pid, instruction=data["instruction"], dimension=data["dimension"], scope=data["scope"],
-                            effect=data["effect"], exceptions=tuple(data.get("exceptions") or ()), origin=origin, status="active")
+                            effect=data["effect"], exceptions=tuple(data.get("exceptions") or ()), origin=origin, status="active",
+                            title=str(data.get("title") if "title" in data else (history[-1].get("title") if history else "") or ""))
     version = store.save_preference(record, expected_version=current, now=iso(now_dt), feedback_ref=feedback_ref)
     return {**record, "version": version}
 
@@ -140,7 +146,8 @@ def forget_preference(store: Any, pid: str, *, now_dt: datetime) -> dict[str, An
         return latest
     record = new_preference(pid, instruction=str(latest.get("instruction") or "-"), dimension=str(latest.get("dimension") or "notification"),
                             scope=dict(latest.get("scope") or {}), effect=str(latest.get("effect") or "silent"),
-                            exceptions=tuple(latest.get("exceptions") or ()), origin=str(latest.get("origin") or "explicit"), status="disabled")
+                            exceptions=tuple(latest.get("exceptions") or ()), origin=str(latest.get("origin") or "explicit"), status="disabled",
+                            title=str(latest.get("title") or ""))
     version = store.save_preference(record, expected_version=int(latest["version"]), now=iso(now_dt))
     return {**record, "version": version}
 

@@ -163,7 +163,7 @@ def board() -> dict[str, Any]:
     patterns = [{**{k: p.get(k) for k in ("id", "kind", "name", "description", "status", "support", "confidence", "task_id", "automation_ref", "last_seen_at")},
                  "summary": describe_pattern(p, language), "evidence": p.get("evidence") or {}} for p in store.list_patterns(limit=50)]
     all_prefs = store.list_preferences()
-    _pref_view = lambda p: {**{k: p.get(k) for k in ("id", "dimension", "effect", "scope", "exceptions", "instruction", "origin", "version", "status")}, "summary": describe_preference(p, language)}
+    _pref_view = lambda p: {**{k: p.get(k) for k in ("id", "title", "dimension", "effect", "scope", "exceptions", "instruction", "origin", "version", "status")}, "summary": describe_preference(p, language)}
     preferences = [_pref_view(p) for p in all_prefs if p.get("status") == "active"]
     suggestions = [_pref_view(p) for p in all_prefs if p.get("status") == "candidate"]
     counts = store.status().get("counts", {})
@@ -339,6 +339,7 @@ def say(task_id: str, body: SayBody) -> dict[str, Any]:
 
 
 class PreferenceBody(BaseModel):
+    title: str = ""
     instruction: str
     effect: str
     dimension: str = "notification"
@@ -354,7 +355,7 @@ class PreferenceEditBody(PreferenceBody):
 def preferences() -> dict[str, Any]:
     store, config = _open()
     language = str((config.get("owner") or {}).get("language") or "es")
-    return {"preferences": [{**{k: p.get(k) for k in ("id", "effect", "scope", "instruction", "version", "status")}, "summary": describe_preference(p, language)}
+    return {"preferences": [{**{k: p.get(k) for k in ("id", "title", "effect", "scope", "instruction", "version", "status")}, "summary": describe_preference(p, language)}
                             for p in store.list_preferences(active_only=True)]}
 
 
@@ -363,6 +364,9 @@ def add_preference(body: PreferenceBody) -> dict[str, Any]:
     store, config = _open()
     try:
         data = preference_from_fields(body.model_dump())
+        data["title"] = body.title.strip()
+        if len(data["title"]) > 120:
+            raise ValueError("title must be at most 120 characters")
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     now_dt = _now()
@@ -380,15 +384,21 @@ def edit_preference(preference_id: str, body: PreferenceEditBody) -> dict[str, A
     store, config = _open()
     try:
         data = preference_from_fields(body.model_dump())
+        data["title"] = body.title.strip()
+        if len(data["title"]) > 120:
+            raise ValueError("title must be at most 120 characters")
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     history = store.preference_history(preference_id)
     if not history or history[-1].get("status") != "active":
         raise HTTPException(status_code=404, detail="active preference not found")
+    if "title" not in body.model_fields_set:
+        data["title"] = str(history[-1].get("title") or "")
     if body.expected_version != history[-1]["version"]:
         raise HTTPException(status_code=409, detail="preference changed; refresh and try again")
     record = new_preference(preference_id, instruction=data["instruction"], dimension=data["dimension"],
-                            scope=data["scope"], effect=data["effect"], exceptions=tuple(data["exceptions"]), origin="explicit")
+                            scope=data["scope"], effect=data["effect"], exceptions=tuple(data["exceptions"]), origin="explicit",
+                            title=data["title"])
     try:
         version = store.save_preference(record, expected_version=body.expected_version, now=_iso(_now()), feedback_ref="desktop")
     except ValueError as exc:

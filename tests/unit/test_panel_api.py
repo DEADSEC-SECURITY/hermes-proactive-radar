@@ -101,20 +101,30 @@ def test_inferred_suggestions_surface_in_the_board_and_confirm_through_the_panel
     assert client.post("/api/plugins/hermes-proactive-radar/preferences/pref-nope/confirm").status_code == 404
 
 
-def test_edit_preference_revises_effect_scope_and_instruction_with_version_guard(store, tmp_path, monkeypatch):
+def test_edit_preference_revises_title_effect_scope_and_instruction_with_version_guard(store, tmp_path, monkeypatch):
     cfg = active_config()
     client, _ = _client(monkeypatch, store, cfg, tmp_path)
     base = "/api/plugins/hermes-proactive-radar/preferences"
-    created = client.post(base, json={"instruction": "Digest sender", "effect": "digest", "scope": {"sender": "news@example.org"}}).json()["saved"]
+    long_prompt = "Digest sender\n" + "Keep a weekly summary. " * 20
+    created = client.post(base, json={"title": "Newsletters", "instruction": long_prompt, "effect": "digest", "scope": {"sender": "news@example.org"}}).json()["saved"]
+    assert created["title"] == "Newsletters"
+    assert created["instruction"] == long_prompt.strip()
+    assert client.get("/api/plugins/hermes-proactive-radar/board").json()["preferences"][0]["title"] == "Newsletters"
     revised = client.put(f"{base}/{created['id']}", json={
-        "instruction": "Only important mail from this sender", "effect": "prefer",
+        "title": "Important newsletter mail", "instruction": "Only important mail from this sender", "effect": "prefer",
         "scope": {"sender": "news@example.org", "account": "me@example.org"}, "expected_version": created["version"],
     })
     assert revised.status_code == 200
     saved = revised.json()["saved"]
     assert saved["id"] == created["id"] and saved["version"] == created["version"] + 1
     assert saved["effect"] == "prefer" and saved["scope"]["account"] == "me@example.org"
+    assert saved["title"] == "Important newsletter mail"
+    assert client.get(base).json()["preferences"][0]["title"] == "Important newsletter mail"
     assert store.list_preferences(active_only=True)[0]["instruction"] == "Only important mail from this sender"
+    without_title = client.put(f"{base}/{created['id']}", json={
+        "instruction": "Only urgent mail", "effect": "prefer", "scope": saved["scope"], "expected_version": saved["version"],
+    }).json()["saved"]
+    assert without_title["title"] == "Important newsletter mail"
     assert client.put(f"{base}/{created['id']}", json={"instruction": "stale", "effect": "silent", "expected_version": created["version"]}).status_code == 409
     assert client.put(f"{base}/missing", json={"instruction": "missing", "effect": "silent", "expected_version": 1}).status_code == 404
 

@@ -75,7 +75,10 @@ const TEXT = {
     rulesIntro: 'Decide qué merece una alerta, un resumen o más prioridad.',
     rulesNew: 'Nueva regla', rulesEdit: 'Editar regla', rulesSearch: 'Buscar reglas…', rulesAll: 'Todos los elementos',
     rulesConditions: 'Aplicar cuando', rulesAddCondition: 'Añadir condición', rulesRemoveCondition: 'Quitar condición',
-    rulesInstruction: 'Describe la regla', rulesEffect: 'Comportamiento', rulesDimension: 'Actividad',
+    rulesTitle: 'Título de la regla', rulesTitlePlaceholder: 'Ej. Avisarme de respuestas importantes',
+    rulesInstruction: 'Instrucciones para Hermes', rulesPromptPlaceholder: 'Describe cuándo se aplica la regla y qué debe hacer Hermes…',
+    rulesExpand: 'Ampliar', rulesCollapse: 'Contraer', rulesTitleRequired: 'Escribe un título para la regla.',
+    rulesInstructionRequired: 'Escribe las instrucciones para Hermes.', rulesEffect: 'Comportamiento', rulesDimension: 'Actividad',
     rulesCancel: 'Cancelar', rulesDelete: 'Quitar', rulesDeleteConfirm: 'Confirmar',
     rulesSaved: 'Regla guardada.', rulesUpdated: 'Regla actualizada.', rulesDeleted: 'Regla quitada.',
     rulesNoMatch: 'Ninguna regla coincide con la búsqueda.', rulesNone: 'Aún no hay reglas. Crea la primera aquí.',
@@ -111,7 +114,10 @@ const TEXT = {
     rulesIntro: 'Choose what deserves an alert, a digest, or higher priority.',
     rulesNew: 'New rule', rulesEdit: 'Edit rule', rulesSearch: 'Search rules…', rulesAll: 'All items',
     rulesConditions: 'Apply when', rulesAddCondition: 'Add condition', rulesRemoveCondition: 'Remove condition',
-    rulesInstruction: 'Describe the rule', rulesEffect: 'Behavior', rulesDimension: 'Activity',
+    rulesTitle: 'Rule title', rulesTitlePlaceholder: 'e.g. Alert me to important replies',
+    rulesInstruction: 'Instructions for Hermes', rulesPromptPlaceholder: 'Describe when this rule applies and what Hermes should do…',
+    rulesExpand: 'Expand', rulesCollapse: 'Collapse', rulesTitleRequired: 'Give this rule a title.',
+    rulesInstructionRequired: 'Write the instructions for Hermes.', rulesEffect: 'Behavior', rulesDimension: 'Activity',
     rulesCancel: 'Cancel', rulesDelete: 'Remove', rulesDeleteConfirm: 'Confirm',
     rulesSaved: 'Rule saved.', rulesUpdated: 'Rule updated.', rulesDeleted: 'Rule removed.',
     rulesNoMatch: 'No rules match your search.', rulesNone: 'No rules yet. Create the first one here.',
@@ -241,13 +247,16 @@ const STYLE = `
 .rd-rules-lead p{margin:0;max-width:60ch;font-size:.86rem;color:var(--rd-sub);line-height:1.5}
 .rd-rules-lead .rd-action{flex:none}
 .rd-rule-search{width:100%;margin-bottom:16px}
-.rd-rule-row{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;background:var(--rd-paper);border:1px solid var(--rd-line);border-radius:var(--rd-radius);padding:16px 18px;margin-bottom:10px}
-.rd-rule-content{min-width:0;flex:1}
-.rd-rule-instruction{font-size:.92rem;font-weight:650;line-height:1.4;overflow-wrap:anywhere}
+.rd-rule-row{background:var(--rd-paper);border:1px solid var(--rd-line);border-radius:var(--rd-radius);padding:16px 18px;margin-bottom:10px}
+.rd-rule-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.rd-rule-title{font-size:.94rem;font-weight:650;line-height:1.4;overflow-wrap:anywhere}
+.rd-rule-prompt{margin:8px 0 0;color:var(--rd-sub);font-size:.84rem;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.rd-rule-prompt:not([data-expanded="true"]){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.rd-rule-expanded{padding-top:4px}
 .rd-rule-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:10px;color:var(--rd-dim);font-size:.69rem}
 .rd-rule-meta span{display:inline-flex;max-width:100%;align-items:center;padding:3px 7px;border:1px solid var(--rd-line);border-radius:var(--rd-radius);overflow-wrap:anywhere}
 .rd-rule-meta .rd-rule-effect{color:var(--rd-ink)}
-.rd-rule-actions{display:flex;gap:5px;align-items:center;flex:none}
+.rd-rule-actions{display:flex;gap:5px;align-items:center;flex:none;margin-top:12px}
 .rd-rules-empty{padding:35px 20px;border:1px dashed var(--rd-line);border-radius:var(--rd-radius);color:var(--rd-dim);font-size:.84rem;text-align:center}
 .rd-rule-editor{position:sticky;top:18px;display:flex;flex-direction:column;gap:16px;min-width:0;background:var(--rd-paper);border:1px solid var(--rd-line);border-radius:var(--rd-radius);padding:20px}
 .rd-editor-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -623,10 +632,19 @@ function ruleLabel(p) {
     || s.repo || s.project || s.subject_stem || p.instruction || p.summary || '—'
 }
 const RULE_SCOPE_FIELDS = ['sender', 'sender_name', 'account', 'subject_stem', 'kind', 'source_kind', 'message_type', 'project', 'repo']
+function ruleTitle(p) {
+  if (p.title && p.title.trim()) return p.title.trim()
+  const firstLine = String(p.instruction || p.summary || '').trim().split('\n')[0]
+  const firstClause = firstLine.split(/[:.;]/)[0].trim()
+  const words = firstClause.split(/\s+/)
+  return words.length > 7 ? `${words.slice(0, 7).join(' ')}…` : firstClause || ruleLabel(p)
+}
 function Preferences({ preferences, t, onFeedback }) {
   const [search, setSearch] = useState('')
   const [editing, setEditing] = useState(null)
+  const [title, setTitle] = useState('')
   const [instruction, setInstruction] = useState('')
+  const [expandedRules, setExpandedRules] = useState({})
   const [effect, setEffect] = useState('prefer')
   const [dimension, setDimension] = useState('notification')
   const [scopes, setScopes] = useState([])
@@ -635,9 +653,9 @@ function Preferences({ preferences, t, onFeedback }) {
   const [error, setError] = useState('')
   const [confirmRemove, setConfirmRemove] = useState(null)
   const editorRef = useRef(null)
-  const reset = () => { setEditing(null); setInstruction(''); setEffect('prefer'); setDimension('notification'); setScopes([]); setExceptions([]); setError('') }
+  const reset = () => { setEditing(null); setTitle(''); setInstruction(''); setEffect('prefer'); setDimension('notification'); setScopes([]); setExceptions([]); setError('') }
   const edit = (p) => {
-    setEditing({ id: p.id, version: p.version }); setInstruction(p.instruction || ''); setEffect(p.effect || 'silent')
+    setEditing({ id: p.id, version: p.version }); setTitle(ruleTitle(p)); setInstruction(p.instruction || ''); setEffect(p.effect || 'silent')
     setDimension(p.dimension || 'notification'); setScopes(Object.entries(p.scope || {}).map(([field, value]) => ({ field, value })))
     setExceptions(p.exceptions || []); setError('')
     setTimeout(() => editorRef.current && editorRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 0)
@@ -648,7 +666,8 @@ function Preferences({ preferences, t, onFeedback }) {
     if (field) setScopes((old) => [...old, { field, value: '' }])
   }
   const save = async () => {
-    if (!instruction.trim()) { setError(t.rulesRequired); return }
+    if (!title.trim()) { setError(t.rulesTitleRequired); return }
+    if (!instruction.trim()) { setError(t.rulesInstructionRequired); return }
     const scope = {}
     for (const row of scopes) {
       if (!row.value.trim() || scope[row.field]) { setError(t.rulesConditionError); return }
@@ -658,7 +677,7 @@ function Preferences({ preferences, t, onFeedback }) {
       JSON.stringify(Object.entries(p.scope || {}).sort()) === JSON.stringify(Object.entries(scope).sort()))) { setError(t.rulesDuplicate); return }
     setBusy(true); setError('')
     try {
-      const body = { instruction: instruction.trim(), effect, dimension, scope, exceptions }
+      const body = { title: title.trim(), instruction: instruction.trim(), effect, dimension, scope, exceptions }
       if (editing) await put(`/preferences/${editing.id}`, { ...body, expected_version: editing.version })
       else await post('/preferences', body)
       onFeedback({ outcome: 'ok', text: editing ? t.rulesUpdated : t.rulesSaved })
@@ -672,14 +691,18 @@ function Preferences({ preferences, t, onFeedback }) {
     catch (err) { setError(String(err && err.message ? err.message : err)) } finally { setBusy(false) }
   }
   const needle = search.trim().toLowerCase()
-  const visible = preferences.filter((p) => !needle || [p.instruction, p.effect, p.dimension, ruleLabel(p), ...Object.values(p.scope || {})].join(' ').toLowerCase().includes(needle))
+  const visible = preferences.filter((p) => !needle || [p.title, p.instruction, p.effect, p.dimension, ruleLabel(p), ...Object.values(p.scope || {})].join(' ').toLowerCase().includes(needle))
   return jsxs('div', { className: 'rd-rules-layout', children: [
     jsxs('section', { className: 'rd-rules-list', children: [
       jsxs('div', { className: 'rd-rules-lead', children: [jsx('p', { children: t.rulesIntro }), jsx(RadarButton, { variant: 'outline', onClick: () => { reset(); setTimeout(() => editorRef.current && editorRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 0) }, children: `+ ${t.rulesNew}` })] }),
       jsx('input', { className: 'rd-input rd-rule-search', type: 'search', 'aria-label': t.rulesSearch, placeholder: t.rulesSearch, value: search, onChange: (e) => setSearch(e.target.value) }),
       visible.length ? visible.map((p) => jsxs('article', { className: 'rd-rule-row', children: [
-        jsxs('div', { className: 'rd-rule-content', children: [
-          jsx('div', { className: 'rd-rule-instruction', children: p.instruction || ruleLabel(p) }),
+        jsxs('div', { className: 'rd-rule-heading', children: [
+          jsx('div', { className: 'rd-rule-title', children: ruleTitle(p) }),
+          jsx(RadarButton, { variant: 'ghost', 'aria-expanded': !!expandedRules[p.id], onClick: () => setExpandedRules((old) => ({ ...old, [p.id]: !old[p.id] })), children: expandedRules[p.id] ? t.rulesCollapse : t.rulesExpand }),
+        ] }),
+        jsx('p', { className: 'rd-rule-prompt', 'data-expanded': expandedRules[p.id] ? 'true' : 'false', children: p.instruction || p.summary || '' }),
+        expandedRules[p.id] ? jsxs('div', { className: 'rd-rule-expanded', children: [
           jsxs('div', { className: 'rd-rule-meta', children: [
             jsx('span', { className: 'rd-rule-effect', children: t.effects[p.effect] || p.effect }),
             jsx('span', { children: t.rulesDimensionNames[p.dimension] || p.dimension || t.rulesDimensionNames.notification }),
@@ -687,16 +710,17 @@ function Preferences({ preferences, t, onFeedback }) {
             ...Object.entries(p.scope || {}).map(([field, value]) => jsx('span', { children: `${t.rulesScopeNames[field] || field}: ${value}` }, field)),
             !Object.keys(p.scope || {}).length ? jsx('span', { children: t.rulesAll }) : null,
           ] }),
-        ] }),
-        jsxs('div', { className: 'rd-rule-actions', children: [
+          jsxs('div', { className: 'rd-rule-actions', children: [
           jsx(RadarButton, { variant: 'outline', onClick: () => edit(p), children: t.rulesEdit }),
           jsx(RadarButton, { variant: 'ghost', disabled: busy, onClick: () => remove(p), children: confirmRemove === p.id ? t.rulesDeleteConfirm : t.rulesDelete }),
-        ] }),
+          ] }),
+        ] }) : null,
       ] }, p.id)) : jsx('div', { className: 'rd-rules-empty', children: needle ? t.rulesNoMatch : t.rulesNone }),
     ] }),
     jsxs('section', { className: 'rd-rule-editor', ref: editorRef, children: [
       jsxs('div', { className: 'rd-editor-head', children: [jsx('h2', { children: editing ? t.rulesEdit : t.rulesNew }), editing ? jsx(RadarButton, { variant: 'ghost', onClick: reset, children: t.rulesCancel }) : null] }),
-      jsxs('label', { className: 'rd-field', children: [jsx('span', { children: t.rulesInstruction }), jsx('textarea', { className: 'rd-input', rows: 3, value: instruction, onChange: (e) => setInstruction(e.target.value), placeholder: t.instruction })] }),
+      jsxs('label', { className: 'rd-field', children: [jsx('span', { children: t.rulesTitle }), jsx('input', { className: 'rd-input', type: 'text', maxLength: 120, value: title, onChange: (e) => setTitle(e.target.value), placeholder: t.rulesTitlePlaceholder })] }),
+      jsxs('label', { className: 'rd-field', children: [jsx('span', { children: t.rulesInstruction }), jsx('textarea', { className: 'rd-input', rows: 5, maxLength: 2000, value: instruction, onChange: (e) => setInstruction(e.target.value), placeholder: t.rulesPromptPlaceholder })] }),
       jsxs('fieldset', { className: 'rd-effect-field', children: [jsx('legend', { children: t.rulesEffect }), jsx('div', { className: 'rd-effect-grid', children: Object.keys(t.effects).map((key) => jsxs('label', { className: 'rd-effect-option', 'data-selected': effect === key ? 'true' : 'false', children: [jsx('input', { type: 'radio', name: 'radar-rule-effect', value: key, checked: effect === key, onChange: () => setEffect(key) }), jsxs('span', { children: [jsx('b', { children: t.effects[key] }), jsx('small', { children: t.rulesEffectHelp[key] })] })] }, key)) })] }),
       jsxs('label', { className: 'rd-field', children: [jsx('span', { children: t.rulesDimension }), jsx('select', { className: 'rd-input', value: dimension, onChange: (e) => setDimension(e.target.value), children: Object.keys(t.rulesDimensionNames).map((key) => jsx('option', { value: key, children: t.rulesDimensionNames[key] }, key)) })] }),
       jsxs('fieldset', { className: 'rd-scope-field', children: [jsx('legend', { children: t.rulesConditions }), scopes.length ? scopes.map((row, index) => jsxs('div', { className: 'rd-scope-row', children: [
