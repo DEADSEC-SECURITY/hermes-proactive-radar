@@ -19,7 +19,7 @@ let rest = null
 
 const TEXT = {
   es: {
-    title: 'Radar', tasks: 'en seguimiento', working: 'trabajando', youHave: 'te tocan', refresh: 'Actualizar',
+    title: 'Radar', tasks: 'en seguimiento', working: 'trabajos activos', youHave: 'te tocan', refresh: 'Actualizar',
     board: 'Tablero', rules: 'Reglas', empty: 'Nada en el radar.', emptyHint: 'Cuando llegue algo que merezca tu atención, aparecerá aquí.',
     error: 'El panel no se pudo cargar: ', proposals: 'Propuestas', proposal: 'propuesta', checklist: 'Pendiente',
     draft: 'Propongo responder', context: 'Correo', later: 'Recordar mañana', mute: 'No avisar más', done: 'Ya está resuelto',
@@ -54,7 +54,7 @@ const TEXT = {
     rulesEffectHelp: { silent: 'Sin avisos para lo que coincida', digest: 'Agrupar en un resumen', notify: 'Avisar de cada elemento', prefer: 'Dar más prioridad' },
   },
   en: {
-    title: 'Radar', tasks: 'tracked', working: 'working', youHave: 'need you', refresh: 'Refresh',
+    title: 'Radar', tasks: 'tracked', working: 'jobs running', youHave: 'need you', refresh: 'Refresh',
     board: 'Board', rules: 'Rules', empty: 'Nothing on the radar.', emptyHint: 'When something deserves your attention, it shows up here.',
     error: 'The panel could not load: ', proposals: 'Proposals', proposal: 'proposal', checklist: 'Pending',
     draft: 'Suggested reply', context: 'Email', later: 'Remind me tomorrow', mute: 'Stop notifying', done: 'Already resolved',
