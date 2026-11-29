@@ -57,12 +57,14 @@ class GenericMcpMailProvider(MailProvider):
         self.mapping = mapping
         self.timeout = timeout
 
-    def _invoke(self, operation: str, **params: Any) -> tuple[Any, str]:
+    def _invoke(self, operation: str, *, omit_args: tuple[str, ...] = (), **params: Any) -> tuple[Any, str]:
         spec = self.mapping.get(operation)
         if not isinstance(spec, dict) or not spec.get("tool"):
             raise ProviderError(f"operation {operation} is not mapped")
         args = {}
         for key, template in (spec.get("args") or {}).items():
+            if key in omit_args:
+                continue
             value = template
             if isinstance(template, str):
                 try:
@@ -84,6 +86,8 @@ class GenericMcpMailProvider(MailProvider):
     def _json_result(self, raw: Any) -> dict[str, Any] | list[Any]:
         if isinstance(raw, dict) and raw.get("truncated"):
             raise ProviderError(f"{self.server}: mail result was truncated")
+        if isinstance(raw, dict) and raw.get("ok") is False:
+            raise ProviderError(f"{self.server}: MCP call failed ({str(raw.get('error') or 'unknown')[:100]})")
         try:
             inner = parse.unwrap(raw)
             if isinstance(inner, str):
@@ -137,6 +141,14 @@ class GenericMcpMailProvider(MailProvider):
     def read(self, message_id: str) -> MailMessage:
         raw, parser = self._invoke("read", message_id=message_id)
         if parser == "json":
+            # Apollo's bounded full read carries Gmail's receipt timestamp, but
+            # refuses unusually large MIME trees. Its plain-text read remains
+            # bounded and is enough to classify that message without losing it.
+            read_args = (self.mapping.get("read") or {}).get("args") or {}
+            if (isinstance(raw, dict) and raw.get("ok") is False
+                    and raw.get("error") == "gmail_message_too_large"
+                    and read_args.get("format") == "full"):
+                raw, _ = self._invoke("read", message_id=message_id, omit_args=("format",))
             inner = self._json_result(raw)
             item = inner if isinstance(inner, dict) else {}
             if not item or not (item.get("id") or message_id):
