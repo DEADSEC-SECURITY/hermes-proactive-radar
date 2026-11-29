@@ -43,7 +43,7 @@ const TEXT = {
     rulesInstruction: 'Instrucciones para Hermes', rulesPromptPlaceholder: 'Describe cuándo se aplica la regla y qué debe hacer Hermes…',
     rulesExpand: 'Ampliar', rulesCollapse: 'Contraer', rulesTitleRequired: 'Escribe un título para la regla.',
     rulesInstructionRequired: 'Escribe las instrucciones para Hermes.', rulesEffect: 'Comportamiento', rulesDimension: 'Actividad',
-    rulesCancel: 'Cancelar', rulesDelete: 'Quitar', rulesDeleteConfirm: 'Confirmar',
+    rulesCancel: 'Cancelar', rulesDelete: 'Quitar regla', rulesDeleteConfirm: 'Confirmar eliminación',
     rulesSaved: 'Regla guardada.', rulesUpdated: 'Regla actualizada.', rulesDeleted: 'Regla quitada.',
     rulesNoMatch: 'Ninguna regla coincide con la búsqueda.', rulesNone: 'Aún no hay reglas. Crea la primera aquí.',
     rulesConditionError: 'Cada condición necesita un valor y un tipo distinto.', rulesRequired: 'Describe lo que debe cambiar.',
@@ -82,7 +82,7 @@ const TEXT = {
     rulesInstruction: 'Instructions for Hermes', rulesPromptPlaceholder: 'Describe when this rule applies and what Hermes should do…',
     rulesExpand: 'Expand', rulesCollapse: 'Collapse', rulesTitleRequired: 'Give this rule a title.',
     rulesInstructionRequired: 'Write the instructions for Hermes.', rulesEffect: 'Behavior', rulesDimension: 'Activity',
-    rulesCancel: 'Cancel', rulesDelete: 'Remove', rulesDeleteConfirm: 'Confirm',
+    rulesCancel: 'Cancel', rulesDelete: 'Remove rule', rulesDeleteConfirm: 'Confirm removal',
     rulesSaved: 'Rule saved.', rulesUpdated: 'Rule updated.', rulesDeleted: 'Rule removed.',
     rulesNoMatch: 'No rules match your search.', rulesNone: 'No rules yet. Create the first one here.',
     rulesConditionError: 'Each condition needs a value and a distinct field.', rulesRequired: 'Describe what should change.',
@@ -212,15 +212,21 @@ const STYLE = `
 .rd-rules-lead .rd-action{flex:none}
 .rd-rule-search{width:100%;margin-bottom:16px}
 .rd-rule-row{background:var(--rd-paper);border:1px solid var(--rd-line);border-radius:var(--rd-radius);padding:16px 18px;margin-bottom:10px}
-.rd-rule-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
-.rd-rule-title{font-size:.94rem;font-weight:650;line-height:1.4;overflow-wrap:anywhere}
-.rd-rule-prompt{margin:8px 0 0;color:var(--rd-sub);font-size:.84rem;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.rd-rule-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.rd-rule-identity{min-width:0;display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;flex:1}
+.rd-rule-title{margin:0;font-size:.94rem;font-weight:650;line-height:1.4;overflow-wrap:anywhere}
+.rd-rule-prompt{margin:12px 0 0;color:var(--rd-sub);font-size:.84rem;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .rd-rule-prompt:not([data-expanded="true"]){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.rd-rule-expanded{padding-top:4px}
-.rd-rule-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:10px;color:var(--rd-dim);font-size:.69rem}
+.rd-rule-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px;color:var(--rd-dim);font-size:.69rem}
 .rd-rule-meta span{display:inline-flex;max-width:100%;align-items:center;padding:3px 7px;border:1px solid var(--rd-line);border-radius:var(--rd-radius);overflow-wrap:anywhere}
 .rd-rule-meta .rd-rule-effect{color:var(--rd-ink)}
-.rd-rule-actions{display:flex;gap:5px;align-items:center;flex:none;margin-top:12px}
+.rd-rule-actions{display:flex;gap:4px;align-items:center;flex:none}
+.rd-rule-icon-button{display:grid;place-items:center;width:32px;height:32px;padding:0;border:1px solid var(--rd-line);border-radius:var(--rd-radius);background:transparent;color:var(--rd-sub);cursor:pointer}
+.rd-rule-icon-button:hover{background:var(--rd-panel);color:var(--rd-ink)}
+.rd-rule-icon-button:focus-visible{outline:2px solid var(--rd-ink);outline-offset:2px}
+.rd-rule-icon-button:disabled{opacity:.5;cursor:not-allowed}
+.rd-rule-icon-button[data-confirm="true"]{color:var(--rd-brick);border-color:var(--rd-brick)}
+.rd-rule-icon-button svg{width:16px;height:16px}
 .rd-rules-empty{padding:35px 20px;border:1px dashed var(--rd-line);border-radius:var(--rd-radius);color:var(--rd-dim);font-size:.84rem;text-align:center}
 .rd-rule-editor{position:sticky;top:18px;display:flex;flex-direction:column;gap:16px;min-width:0;background:var(--rd-paper);border:1px solid var(--rd-line);border-radius:var(--rd-radius);padding:20px}
 .rd-editor-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -249,7 +255,7 @@ const STYLE = `
 .rd-form-error{border-left:2px solid var(--rd-brick);padding:6px 10px;background:color-mix(in srgb,var(--rd-brick) 8%,var(--rd-paper));color:var(--rd-brick);font-size:.78rem}
 .rd-rules-supplement{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:24px}
 @media (max-width:1050px){.rd-rules-layout{grid-template-columns:1fr}.rd-rule-editor{position:static}}
-@media (max-width:620px){.rd-rules-page{padding:16px 0}.rd-rule-row{display:block}.rd-rule-actions{margin-top:12px}.rd-rules-lead{align-items:flex-start}.rd-effect-grid{grid-template-columns:1fr 1fr}}
+@media (max-width:620px){.rd-rules-page{padding:16px 0}.rd-rules-lead{align-items:flex-start}.rd-effect-grid{grid-template-columns:1fr 1fr}}
 .rd-empty{padding:52px 16px;text-align:center}
 .rd-empty .t{font-weight:650;font-size:1rem}
 .rd-empty .h{font-size:.84rem;color:var(--rd-dim);margin-top:4px}
@@ -603,6 +609,17 @@ function ruleTitle(p) {
   const words = firstClause.split(/\s+/)
   return words.length > 7 ? `${words.slice(0, 7).join(' ')}…` : firstClause || ruleLabel(p)
 }
+const RULE_ACTION_PATHS = {
+  edit: ['M4 20h4L19 9l-4-4L4 16z', 'M13.5 6.5l4 4'],
+  remove: ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13', 'M10 10v7', 'M14 10v7'],
+  confirm: ['M4 12l5 5L20 6'],
+  expand: ['M6 9l6 6 6-6'],
+  collapse: ['M6 15l6-6 6 6'],
+}
+function RuleActionIcon({ name }) {
+  return jsx('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', children:
+    RULE_ACTION_PATHS[name].map((d, i) => jsx('path', { d }, i)) })
+}
 function Preferences({ preferences, t, onFeedback }) {
   const [search, setSearch] = useState('')
   const [editing, setEditing] = useState(null)
@@ -617,11 +634,11 @@ function Preferences({ preferences, t, onFeedback }) {
   const [error, setError] = useState('')
   const [confirmRemove, setConfirmRemove] = useState(null)
   const editorRef = useRef(null)
-  const reset = () => { setEditing(null); setTitle(''); setInstruction(''); setEffect('prefer'); setDimension('notification'); setScopes([]); setExceptions([]); setError('') }
+  const reset = () => { setEditing(null); setTitle(''); setInstruction(''); setEffect('prefer'); setDimension('notification'); setScopes([]); setExceptions([]); setError(''); setConfirmRemove(null) }
   const edit = (p) => {
     setEditing({ id: p.id, version: p.version }); setTitle(ruleTitle(p)); setInstruction(p.instruction || ''); setEffect(p.effect || 'silent')
     setDimension(p.dimension || 'notification'); setScopes(Object.entries(p.scope || {}).map(([field, value]) => ({ field, value })))
-    setExceptions(p.exceptions || []); setError('')
+    setExceptions(p.exceptions || []); setError(''); setConfirmRemove(null)
     setTimeout(() => editorRef.current && editorRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 0)
   }
   const updateScope = (index, patch) => setScopes((old) => old.map((row, i) => i === index ? { ...row, ...patch } : row))
@@ -662,23 +679,23 @@ function Preferences({ preferences, t, onFeedback }) {
       jsx('input', { className: 'rd-input rd-rule-search', type: 'search', 'aria-label': t.rulesSearch, placeholder: t.rulesSearch, value: search, onChange: (e) => setSearch(e.target.value) }),
       visible.length ? visible.map((p) => jsxs('article', { className: 'rd-rule-row', children: [
         jsxs('div', { className: 'rd-rule-heading', children: [
-          jsx('div', { className: 'rd-rule-title', children: ruleTitle(p) }),
-          jsx(RadarButton, { variant: 'ghost', 'aria-expanded': !!expandedRules[p.id], onClick: () => setExpandedRules((old) => ({ ...old, [p.id]: !old[p.id] })), children: expandedRules[p.id] ? t.rulesCollapse : t.rulesExpand }),
-        ] }),
-        jsx('p', { className: 'rd-rule-prompt', 'data-expanded': expandedRules[p.id] ? 'true' : 'false', children: p.instruction || p.summary || '' }),
-        expandedRules[p.id] ? jsxs('div', { className: 'rd-rule-expanded', children: [
-          jsxs('div', { className: 'rd-rule-meta', children: [
-            jsx('span', { className: 'rd-rule-effect', children: t.effects[p.effect] || p.effect }),
-            jsx('span', { children: t.rulesDimensionNames[p.dimension] || p.dimension || t.rulesDimensionNames.notification }),
-            p.origin ? jsx('span', { children: (t.originMap && t.originMap[p.origin]) || p.origin }) : null,
-            ...Object.entries(p.scope || {}).map(([field, value]) => jsx('span', { children: `${t.rulesScopeNames[field] || field}: ${value}` }, field)),
-            !Object.keys(p.scope || {}).length ? jsx('span', { children: t.rulesAll }) : null,
+          jsxs('div', { className: 'rd-rule-identity', children: [
+            jsxs('div', { className: 'rd-rule-meta', children: [
+              jsx('span', { className: 'rd-rule-effect', children: t.effects[p.effect] || p.effect }),
+              jsx('span', { children: t.rulesDimensionNames[p.dimension] || p.dimension || t.rulesDimensionNames.notification }),
+              p.origin ? jsx('span', { children: (t.originMap && t.originMap[p.origin]) || p.origin }) : null,
+              ...Object.entries(p.scope || {}).map(([field, value]) => jsx('span', { children: `${t.rulesScopeNames[field] || field}: ${value}` }, field)),
+              !Object.keys(p.scope || {}).length ? jsx('span', { children: t.rulesAll }) : null,
+            ] }),
+            jsx('h3', { className: 'rd-rule-title', children: ruleTitle(p) }),
           ] }),
           jsxs('div', { className: 'rd-rule-actions', children: [
-          jsx(RadarButton, { variant: 'outline', onClick: () => edit(p), children: t.rulesEdit }),
-          jsx(RadarButton, { variant: 'ghost', disabled: busy, onClick: () => remove(p), children: confirmRemove === p.id ? t.rulesDeleteConfirm : t.rulesDelete }),
+            jsx('button', { type: 'button', className: 'rd-rule-icon-button', title: t.rulesEdit, 'aria-label': t.rulesEdit, onClick: () => edit(p), children: jsx(RuleActionIcon, { name: 'edit' }) }),
+            jsx('button', { type: 'button', className: 'rd-rule-icon-button', title: confirmRemove === p.id ? t.rulesDeleteConfirm : t.rulesDelete, 'aria-label': confirmRemove === p.id ? t.rulesDeleteConfirm : t.rulesDelete, 'data-confirm': confirmRemove === p.id ? 'true' : 'false', disabled: busy, onClick: () => remove(p), children: jsx(RuleActionIcon, { name: confirmRemove === p.id ? 'confirm' : 'remove' }) }),
+            jsx('button', { type: 'button', className: 'rd-rule-icon-button', title: expandedRules[p.id] ? t.rulesCollapse : t.rulesExpand, 'aria-label': expandedRules[p.id] ? t.rulesCollapse : t.rulesExpand, 'aria-expanded': !!expandedRules[p.id], 'aria-controls': `rd-rule-prompt-${p.id}`, onClick: () => setExpandedRules((old) => ({ ...old, [p.id]: !old[p.id] })), children: jsx(RuleActionIcon, { name: expandedRules[p.id] ? 'collapse' : 'expand' }) }),
           ] }),
-        ] }) : null,
+        ] }),
+        jsx('p', { id: `rd-rule-prompt-${p.id}`, className: 'rd-rule-prompt', 'data-expanded': expandedRules[p.id] ? 'true' : 'false', children: p.instruction || p.summary || '' }),
       ] }, p.id)) : jsx('div', { className: 'rd-rules-empty', children: needle ? t.rulesNoMatch : t.rulesNone }),
     ] }),
     jsxs('section', { className: 'rd-rule-editor', ref: editorRef, children: [
