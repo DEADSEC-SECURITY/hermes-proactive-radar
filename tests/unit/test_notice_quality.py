@@ -63,6 +63,16 @@ def test_a_review_of_a_chat_task_with_nothing_new_leaves_its_question_in_the_pan
     assert audit["metadata_redacted"]["panel"] == "chat_nothing_new"
 
 
+def test_a_read_result_question_needing_the_owner_reaches_the_sms_digest(store):
+    cfg = config()
+    _task(store, chat=False)
+    plan = _plan(notify={"disposition": "silent", "urgency": "today", "importance": "normal", "reason": "wait for owner"})
+    signal = {"id": "job-result-test", "kind": "job_result", "title": "Read complete", "snippet": "Needs owner input", "meta": {}}
+    act.apply(store, cfg, signals=[signal], extract={}, plan=plan, now_dt=NOW, preferences=[],
+              existing_task=store.get_task("t"), trigger="job_result")
+    assert _batches(store) == {ASK["title"]: "digest"}
+
+
 def test_the_result_of_a_step_is_something_new_and_reaches_the_owner_in_the_reminder(store):
     cfg = config()
     _task(store)

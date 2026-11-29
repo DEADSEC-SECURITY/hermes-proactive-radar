@@ -886,6 +886,12 @@ def apply(
                 item_batch = "digest"
             elif item_batch == "silent" and operation == "check" and item.get("severity") in ("warning", "high") and not in_panel:
                 item_batch = "digest"  # a question the owner must answer (a hotel night short of the flight, 2026-11-07) is never silent
+            elif (item_batch == "silent" and question and task.get("status") == "needs_user" and not in_panel
+                  and any(signal.get("kind") == "job_result" for signal in signals)
+                  and not task_session_active(store, task, now_dt, config)):
+                # A read job has finished and asked the owner for a decision. There is no
+                # further automatic step to wake the owner, so put that question in SMS.
+                item_batch = "digest"
             if high_check and operation != "check" and item_batch == "now" and needs_consent(config, task, item):
                 item_batch = "digest"  # the interruption carries the mistake alone; the other decisions ride the reminder
             timed = when is not None and when > now_dt  # a step for a chosen moment keeps its moment
