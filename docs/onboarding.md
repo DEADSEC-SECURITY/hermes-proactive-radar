@@ -128,10 +128,10 @@ For an MCP server whose search returns message IDs and whose read returns JSON w
   address: me@example.org
   mapping:
     search: {tool: gmail_search, args: {account: "123", query: "{query}", limit: "{max_results}", page_token: "{page_token}"}, page_size: 20, parser: json}
-    read: {tool: gmail_get, args: {account: "123", message_id: "{message_id}"}, parser: json}
+    read: {tool: gmail_get, args: {account: "123", message_id: "{message_id}", format: full}, parser: json}
 ```
 
-The adapter reads an ID-only result before triage, follows search pages, and keeps the account ID a string. If more messages exist than `limits.events_per_source_cycle`, it reports an error rather than moving its cursor past unseen mail; raise that limit for a busy mailbox. A generic mapping is read-only: Radar can recommend reply text, but it cannot create or send a draft through this provider.
+The adapter reads an ID-only result before triage, follows search pages, and keeps the account ID a string. Use a read format that includes Gmail's `internalDate` receipt timestamp when the server offers it; sender-controlled `Date` headers may be older than the Gmail search cursor. If more messages exist than `limits.events_per_source_cycle`, it reports an error rather than moving its cursor past unseen mail; raise that limit for a busy mailbox. A generic mapping is read-only: Radar can recommend reply text, but it cannot create or send a draft through this provider.
 
 **Push** (Gmail Pub/Sub) is optional and enabled per account: it delivers in seconds and allows raising `interval_seconds` (polling stays as a safety net if the watch expires or a notification is lost). It requires a public HTTPS endpoint (tunnel) and a GCP project:
 

@@ -58,6 +58,22 @@ def test_native_hermes_mcp_json_string_is_ingested():
     assert messages[0].epoch is not None
 
 
+def test_gmail_receipt_time_overrides_sender_date_for_cursor():
+    read = {"id": "ab12", "headers": {"date": "Sat, 28 Nov 2026 12:00:00 +0000"},
+            "internalDate": "1795953600000", "text": "Please confirm."}
+    provider = GenericMcpMailProvider(
+        lambda *_a, **_kw: {"ok": True, "result": json.dumps(read)}, "apollo-gmail", MAPPING)
+    assert provider.read("ab12").epoch == 1795953600
+
+
+def test_full_format_html_only_mail_keeps_visible_text():
+    read = {"id": "ab12", "headers": {"subject": "Reservation"},
+            "internalDate": "1795953600000", "text": "", "html": "<p>Confirm by Friday</p>"}
+    provider = GenericMcpMailProvider(
+        lambda *_a, **_kw: {"ok": True, "result": json.dumps(read)}, "apollo-gmail", MAPPING)
+    assert provider.read("ab12").body == "Confirm by Friday"
+
+
 @pytest.mark.parametrize("raw", [
     {"ok": True, "result": "not JSON"},
     {"ok": True, "result": json.dumps({"unexpected": True})},

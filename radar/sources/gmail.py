@@ -106,6 +106,7 @@ class GmailSource(SourceAdapter):
                     head = self._signal_from(message, now_dt, with_body=False)
                 except ProviderError as exc:
                     log.warning("gmail read failed for %s: %s", message.id, exc)
+                    raise
             if not self._tracked(head["group_key"]):
                 decision = TriageDecision(False, "owner_sent_untracked")  # the owner's own mail matters only where a task is waiting
             else:
@@ -127,7 +128,7 @@ class GmailSource(SourceAdapter):
                 full = self._merge(self.provider.read(message.id), message)
             except ProviderError as exc:
                 log.warning("gmail read failed for %s: %s", message.id, exc)
-                full = message
+                raise
         signal = self._signal_from(full, now_dt, with_body=bool(full.body))
         signal["id"] = head["id"]
         added = self.store.add_signal(
@@ -156,9 +157,13 @@ class GmailSource(SourceAdapter):
             result.seen += 1
             try:
                 outcome = self.ingest_message(message, now_dt)
-            except Exception as exc:  # one bad message never stops the sweep
+            except Exception as exc:
                 log.warning("gmail ingest failed for %s: %s", message.id, exc)
-                continue
+                # Do not advance beyond a message that was never stored. A later
+                # timestamp would otherwise hide it from the next Gmail search.
+                result.error = f"gmail ingest failed for one message: {str(exc)[:200]}"
+                result.health = {"status": "error", "error": result.error, "at": iso(now_dt)}
+                break
             if outcome == "added":
                 result.added += 1
             elif outcome == "ignored":
@@ -167,8 +172,9 @@ class GmailSource(SourceAdapter):
                 max_epoch = max(max_epoch, message.epoch)
         if max_epoch:
             result.cursor["after_epoch"] = max_epoch
-        elif not result.cursor.get("after_epoch"):
+        elif not result.error and not result.cursor.get("after_epoch"):
             result.cursor["after_epoch"] = now_dt.timestamp()
         result.cursor["last_sync_at"] = iso(now_dt)
-        result.health = {"status": "ok", "at": iso(now_dt), "seen": result.seen, "added": result.added}
+        if not result.error:
+            result.health = {"status": "ok", "at": iso(now_dt), "seen": result.seen, "added": result.added}
         return result

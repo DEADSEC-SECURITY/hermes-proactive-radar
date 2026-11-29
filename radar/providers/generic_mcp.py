@@ -25,10 +25,15 @@ def _json_message(item: dict[str, Any], *, message_id: str = "") -> MailMessage:
     headers = item.get("headers") if isinstance(item.get("headers"), dict) else {}
     date = str(item.get("date") or headers.get("date") or "")
     epoch = parse.parse_date(date)
-    if epoch is None and str(item.get("internal_date") or "").isdigit():
-        epoch = int(item["internal_date"]) / 1000
+    received_ms = str(item.get("internalDate") or item.get("internal_date") or "")
+    if received_ms.isdigit():
+        # Gmail's `after:` search uses receipt time, which can differ substantially
+        # from a sender-controlled Date header. Keep the cursor on the same clock.
+        epoch = int(received_ms) / 1000
         date = date or datetime.fromtimestamp(epoch, tz=timezone.utc).isoformat()
     body = str(item.get("body") or item.get("text") or "")
+    if not body and isinstance(item.get("html"), str):
+        body = parse.html_to_text(item["html"])
     snippet = str(item.get("snippet") or " ".join(body.split())[:500])
     return MailMessage(
         id=str(message_id or item.get("id") or ""),
