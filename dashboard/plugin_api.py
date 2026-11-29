@@ -30,6 +30,7 @@ from radar.delivery.notice import DRAFT_INLINE  # noqa: E402
 from radar.delivery.responses import OPEN_PROPOSAL, act_on_task, respond_to_proposal, review_detail  # noqa: E402
 from radar.jobs.service import start_or_wait  # noqa: E402
 from radar.models import TASK_TERMINAL  # noqa: E402
+from radar.preferences import new_preference  # noqa: E402
 from radar.patterns import describe as describe_pattern, dismiss as dismiss_pattern  # noqa: E402
 from radar.redact import redact  # noqa: E402
 from uuid import uuid4  # noqa: E402
@@ -345,6 +346,10 @@ class PreferenceBody(BaseModel):
     exceptions: list[str] = []
 
 
+class PreferenceEditBody(PreferenceBody):
+    expected_version: int
+
+
 @router.get("/preferences")
 def preferences() -> dict[str, Any]:
     store, config = _open()
@@ -367,6 +372,31 @@ def add_preference(body: PreferenceBody) -> dict[str, Any]:
 
         after_silence(store, config, sender=str(record["scope"]["sender"]), now_dt=now_dt)
     return {"saved": record, "summary": describe_preference(record, str((config.get("owner") or {}).get("language") or "es"))}
+
+
+@router.put("/preferences/{preference_id}")
+def edit_preference(preference_id: str, body: PreferenceEditBody) -> dict[str, Any]:
+    """Revise an active rule in place, preserving its identity and version history."""
+    store, config = _open()
+    try:
+        data = preference_from_fields(body.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    history = store.preference_history(preference_id)
+    if not history or history[-1].get("status") != "active":
+        raise HTTPException(status_code=404, detail="active preference not found")
+    if body.expected_version != history[-1]["version"]:
+        raise HTTPException(status_code=409, detail="preference changed; refresh and try again")
+    record = new_preference(preference_id, instruction=data["instruction"], dimension=data["dimension"],
+                            scope=data["scope"], effect=data["effect"], exceptions=tuple(data["exceptions"]), origin="explicit")
+    try:
+        version = store.save_preference(record, expected_version=body.expected_version, now=_iso(_now()), feedback_ref="desktop")
+    except ValueError as exc:
+        if "stale preference version" in str(exc):
+            raise HTTPException(status_code=409, detail="preference changed; refresh and try again") from exc
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    saved = {**record, "version": version}
+    return {"saved": saved, "summary": describe_preference(saved, str((config.get("owner") or {}).get("language") or "es"))}
 
 
 @router.post("/preferences/{preference_id}/forget")

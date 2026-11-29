@@ -101,6 +101,24 @@ def test_inferred_suggestions_surface_in_the_board_and_confirm_through_the_panel
     assert client.post("/api/plugins/hermes-proactive-radar/preferences/pref-nope/confirm").status_code == 404
 
 
+def test_edit_preference_revises_effect_scope_and_instruction_with_version_guard(store, tmp_path, monkeypatch):
+    cfg = active_config()
+    client, _ = _client(monkeypatch, store, cfg, tmp_path)
+    base = "/api/plugins/hermes-proactive-radar/preferences"
+    created = client.post(base, json={"instruction": "Digest sender", "effect": "digest", "scope": {"sender": "news@example.org"}}).json()["saved"]
+    revised = client.put(f"{base}/{created['id']}", json={
+        "instruction": "Only important mail from this sender", "effect": "prefer",
+        "scope": {"sender": "news@example.org", "account": "me@example.org"}, "expected_version": created["version"],
+    })
+    assert revised.status_code == 200
+    saved = revised.json()["saved"]
+    assert saved["id"] == created["id"] and saved["version"] == created["version"] + 1
+    assert saved["effect"] == "prefer" and saved["scope"]["account"] == "me@example.org"
+    assert store.list_preferences(active_only=True)[0]["instruction"] == "Only important mail from this sender"
+    assert client.put(f"{base}/{created['id']}", json={"instruction": "stale", "effect": "silent", "expected_version": created["version"]}).status_code == 409
+    assert client.put(f"{base}/missing", json={"instruction": "missing", "effect": "silent", "expected_version": 1}).status_code == 404
+
+
 def test_batch_action_marks_several_tasks_at_once(store, tmp_path, monkeypatch):
     cfg = active_config()
     now = "2026-10-19T10:00:00Z"
