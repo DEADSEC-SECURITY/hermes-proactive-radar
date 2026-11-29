@@ -10,6 +10,7 @@ Argument templates are formatted with the call parameters; ``parser`` selects ho
 """
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from typing import Any, Callable
 
@@ -75,6 +76,19 @@ class GenericMcpMailProvider(MailProvider):
             raise ProviderError(f"{self.server}/{spec['tool']}: {str(exc)[:200]}") from exc
         return raw, parser
 
+    def _json_result(self, raw: Any) -> dict[str, Any] | list[Any]:
+        if isinstance(raw, dict) and raw.get("truncated"):
+            raise ProviderError(f"{self.server}: mail result was truncated")
+        try:
+            inner = parse.unwrap(raw)
+            if isinstance(inner, str):
+                inner = json.loads(inner)
+        except (ValueError, TypeError) as exc:
+            raise ProviderError(f"{self.server}: invalid JSON mail result") from exc
+        if not isinstance(inner, (dict, list)):
+            raise ProviderError(f"{self.server}: invalid JSON mail result")
+        return inner
+
     def search(self, query: str, *, max_results: int = 20) -> list[MailMessage]:
         spec = self.mapping.get("search") or {}
         page_size = max(1, min(int(spec.get("page_size") or max_results), max(1, int(max_results))))
@@ -83,10 +97,14 @@ class GenericMcpMailProvider(MailProvider):
             messages: list[MailMessage] = []
             seen_tokens: set[str] = set()
             while True:
-                inner = parse.unwrap(raw)
+                inner = self._json_result(raw)
                 if isinstance(inner, dict) and inner.get("connection_required"):
                     raise ProviderError(f"{self.server}: mail connection required")
+                if isinstance(inner, dict) and "messages" not in inner and "resultSizeEstimate" not in inner:
+                    raise ProviderError(f"{self.server}: mail search response has no messages field")
                 items = inner if isinstance(inner, list) else (inner.get("messages") if isinstance(inner, dict) else []) or []
+                if not isinstance(items, list):
+                    raise ProviderError(f"{self.server}: mail search messages field is invalid")
                 messages.extend(_json_message(item) for item in items if isinstance(item, dict) and item.get("id"))
                 token = str((inner.get("nextPageToken") or inner.get("next_page_token") or "") if isinstance(inner, dict) else "")
                 if not token:
@@ -114,8 +132,10 @@ class GenericMcpMailProvider(MailProvider):
     def read(self, message_id: str) -> MailMessage:
         raw, parser = self._invoke("read", message_id=message_id)
         if parser == "json":
-            inner = parse.unwrap(raw)
+            inner = self._json_result(raw)
             item = inner if isinstance(inner, dict) else {}
+            if not item or not (item.get("id") or message_id):
+                raise ProviderError(f"{self.server}: invalid mail read response")
             if item.get("connection_required"):
                 raise ProviderError(f"{self.server}: mail connection required")
             return _json_message(item, message_id=message_id)

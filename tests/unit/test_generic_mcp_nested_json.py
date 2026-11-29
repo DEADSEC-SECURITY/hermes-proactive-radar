@@ -1,6 +1,7 @@
 """An ID-only mail search must be hydrated before rules judge the message."""
 from __future__ import annotations
 
+import json
 import pytest
 
 from radar.providers.base import ProviderError
@@ -38,6 +39,34 @@ def test_id_only_search_reads_nested_headers_before_triage():
         ("apollo-gmail", "gmail_search", {"account": "123", "query": "in:inbox", "limit": 20, "page_token": ""}),
         ("apollo-gmail", "gmail_get", {"account": "123", "message_id": "ab12"}),
     ]
+
+
+def test_native_hermes_mcp_json_string_is_ingested():
+    def call(_server, tool, _args, *, timeout):
+        if tool == "gmail_search":
+            value = {"messages": [{"id": "ab12", "threadId": "ff11"}]}
+        else:
+            value = {"id": "ab12", "thread_id": "ff11", "headers": {
+                "from": "Friend <friend@example.test>", "subject": "Dinner",
+                "date": "Sun, 29 Nov 2026 12:00:00 +0000"}, "text": "Please confirm."}
+        return {"ok": True, "result": json.dumps(value)}
+
+    messages = GenericMcpMailProvider(call, "apollo-gmail", MAPPING).search("in:inbox")
+    assert len(messages) == 1
+    assert messages[0].subject == "Dinner"
+    assert messages[0].body == "Please confirm."
+    assert messages[0].epoch is not None
+
+
+@pytest.mark.parametrize("raw", [
+    {"ok": True, "result": "not JSON"},
+    {"ok": True, "result": json.dumps({"unexpected": True})},
+    {"ok": True, "result": json.dumps({"messages": []}), "truncated": True},
+])
+def test_malformed_or_truncated_native_result_fails_closed(raw):
+    provider = GenericMcpMailProvider(lambda *_a, **_kw: raw, "apollo-gmail", MAPPING)
+    with pytest.raises(ProviderError):
+        provider.search("in:inbox")
 
 
 def test_broker_reconnection_is_a_read_error_not_an_empty_mailbox():

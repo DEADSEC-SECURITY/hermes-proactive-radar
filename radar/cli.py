@@ -83,6 +83,26 @@ def _print(value: Any) -> None:
     print(json.dumps(value, indent=2, sort_keys=True, ensure_ascii=False, default=str))
 
 
+def _connect_cli_mcp_sources(cfg: dict[str, Any]) -> None:
+    """The CLI has its own process, so it must start its native MCP clients before a source sync.
+
+    Gateway sources already use the host's connected clients. This only registers servers
+    referenced by enabled sources; ctx.call_mcp still enforces the plugin's MCP allowlist.
+    """
+    from hermes_cli.config import load_config as load_host_config
+    from tools.mcp_tool_discovery import register_mcp_servers
+
+    names = {str(source.get("server") or "") for source in cfg.get("sources") or []
+             if source.get("enabled", True) and source.get("provider") in {"generic_mcp", "gmail_mcp", "gcal_mcp"}}
+    if not names:
+        return
+    configured = load_host_config().get("mcp_servers") or {}
+    missing = names.difference(configured)
+    if missing:
+        raise RuntimeError(f"MCP server not configured: {', '.join(sorted(missing))}")
+    register_mcp_servers({name: configured[name] for name in names})
+
+
 def command(ctx, args: argparse.Namespace) -> int:
     action = getattr(args, "radar_action", None)
     if not action:
@@ -100,6 +120,8 @@ def command(ctx, args: argparse.Namespace) -> int:
             _print({"valid": True, "enabled": cfg["enabled"], "mode": cfg["mode"], "trust": cfg["trust"]["level"], "sources": [s["id"] for s in cfg["sources"]]})
             return 0
         if action == "connector":
+            if getattr(args, "connector_action", None) == "test":
+                _connect_cli_mcp_sources(cfg)
             return _connector(ctx, cfg, args)
         if action == "simulate":
             from .simulate import run_files
@@ -127,6 +149,7 @@ def command(ctx, args: argparse.Namespace) -> int:
                     "sources": [{"id": s["id"], "kind": s["kind"], "health": s.get("health"), "cursor": s.get("cursor")} for s in store.list_sources(enabled_only=False)]})
             return 0
         if action == "run-once":
+            _connect_cli_mcp_sources(cfg)
             synced = sync_configured_sources(store, cfg)
             runtime = _runtime(ctx)
             runtime.reload_sources()
@@ -134,6 +157,7 @@ def command(ctx, args: argparse.Namespace) -> int:
             _print({"synced": synced, "cycle": result})
             return 0
         if action == "sync":
+            _connect_cli_mcp_sources(cfg)
             sync_configured_sources(store, cfg)
             runtime = _runtime(ctx)
             runtime.reload_sources()
