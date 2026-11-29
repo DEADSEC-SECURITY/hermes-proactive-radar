@@ -114,5 +114,5 @@ def build_mail_provider(call_mcp: Callable[..., Any] | None, source: dict[str, A
     if provider == "gmail_mcp":
         return GmailMcpProvider(call_mcp, server, allow_write=allow_write)
     if provider == "generic_mcp":
-        return GenericMcpMailProvider(call_mcp, server, source.get("mapping") or {})
+        return GenericMcpMailProvider(call_mcp, server, source.get("mapping") or {}, allow_write=allow_write)
     raise ValueError(f"unknown mail provider {provider}")

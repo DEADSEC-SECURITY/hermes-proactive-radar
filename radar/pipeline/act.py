@@ -642,10 +642,15 @@ def apply(
     asked = [] if created else [p for p in store.list_proposals(statuses=("sent",), task_id=task_id, limit=20) if decision_like(p)]
 
     target_status = planned.get("status") or ("done" if decision == "completes" else task.get("status"))
+    browser_reply_pending = bool((extract.get("job") or {}).get("approval_pending"))
     if decision == "completes" and target_status not in TASK_TERMINAL:
         target_status = "done"
     if promoted:
         target_status = "done"  # news the planner saw nothing to track in: told because the owner's rule says so, then filed
+    if browser_reply_pending:
+        # Staging a browser review is not sending mail. Keep the task open until
+        # the owner's sent message arrives as evidence.
+        target_status = "needs_user"
     # What the owner closed stays closed to everyone but them: the plan's status, steps and news are dropped, the
     # bundle only lands on the task. Their own words (an answer, a chat, their mail) and the result of a step they
     # approved still get through.
@@ -757,6 +762,8 @@ def apply(
                 "options": [{"id": "ok", "label": t(language, "btn_ok")}, {"id": "wrong", "label": t(language, "btn_wrong")}],
             })
         candidates.extend(plan.get("proposals") or [])
+        if browser_reply_pending:
+            candidates = [item for item in candidates if not str(item.get("operation") or "").startswith("gmail.")]
         important = str(plan["notify"].get("importance") or "normal") == "high"
         pressing = due_soon(task, now_dt)
         # Who writes decides what may be asked or sent: a cold sender (a pitch, a sale, a confirmation of something the

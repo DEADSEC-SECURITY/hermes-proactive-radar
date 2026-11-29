@@ -83,6 +83,21 @@ def test_a_read_result_promotes_an_existing_silent_email_question(store):
     assert _batches(store) == {ASK["title"]: "digest"}
 
 
+def test_browser_review_request_does_not_close_the_email_task_or_offer_another_reply(store):
+    cfg = config()
+    _task(store, chat=False)
+    reply = {"title": "Send reply", "rationale": "", "action_class": "external", "operation": "gmail.reply",
+             "basis": "findings", "when": "", "urgency": "normal",
+             "options": [{"id": "send", "label": "Send"}, {"id": "no", "label": "No"}]}
+    plan = _plan(proposals=(reply,), notify={"disposition": "silent", "urgency": "today",
+                                              "importance": "normal", "reason": "review pending"})
+    plan["task_match"]["decision"] = "completes"
+    result = act.apply(store, cfg, signals=[], extract={"job": {"approval_pending": True}}, plan=plan,
+                       now_dt=NOW, preferences=[], existing_task=store.get_task("t"), trigger="job_result", owner_followup=True)
+    assert result.task_id == "t" and store.get_task("t")["status"] == "needs_user"
+    assert store.list_proposals(task_id="t") == []
+
+
 def test_the_result_of_a_step_is_something_new_and_reaches_the_owner_in_the_reminder(store):
     cfg = config()
     _task(store)

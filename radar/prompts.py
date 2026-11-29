@@ -307,7 +307,9 @@ Principles, which decide every field below:
    names the action with its verb ("Send the draft", "Search flights"), never a bare yes; an optional
    middle one means "show me the details first"; the last may mean "no". No other option ever means doing it.
    existing_task.entities.draft is a reply already drafted and saved: propose sending it (gmail.reply), not
-   drafting again. entities.branch is a branch a job already pushed: propose the draft pull request
+   drafting again. If bundle.job.approval_pending is true, a reviewed Gmail action was staged but no mail has
+   been sent: wait for the owner's browser approval and the sent message, and do not propose another reply.
+   entities.branch is a branch a job already pushed: propose the draft pull request
    (github.open_pr), not redoing the work. entities.pr is that draft PR, already open: never another;
    propose review, a reply or a comment. One investigation at a time: with a step still executing in
    recent_proposals, add no read step.

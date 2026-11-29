@@ -497,6 +497,20 @@ def notify_job_result(store: Any, config: dict[str, Any], *, task_id: str, signa
     language = config.get("owner", {}).get("language", "es")
     meta = signal.get("meta") or {}
     status = str(meta.get("status") or "unknown")
+    if meta.get("approval_pending"):
+        review_url = next((str(ref) for ref in meta.get("refs") or [] if str(ref).startswith("https://")), "")
+        payload = build_notice(task, [], language=language,
+                               message=t(language, "mail_review_pending", url=review_url),
+                               context=thread_context(store, task["id"], config, now_dt=now_dt),
+                               now_dt=now_dt, config=config)
+        payload["urgent"] = True  # the owner just asked for this fifteen-minute review link
+        payload["exempt"] = True
+        created = store.enqueue_notification(
+            outbox_id=str(uuid4()), destination_id=DESTINATION_ID, followup_id=None, proposal_id=None,
+            notification_key=f"jobresult:{meta.get('job_id') or signal.get('id')}", payload=payload, now=iso(now_dt),
+            task_id=task["id"], kind="notice",
+        )
+        return bool(created.get("created"))
     step = ""
     if meta.get("proposal_id"):
         try:

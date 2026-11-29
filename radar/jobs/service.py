@@ -446,6 +446,7 @@ def _settle(store: Any, config: dict[str, Any], *, job: dict[str, Any], status: 
         "proposed_reply": str((outcome.result or {}).get("proposed_reply") or "")[:4000],
         "next_steps": list((outcome.result or {}).get("next_steps") or [])[:6],
         "effects": list((outcome.result or {}).get("effects") or [])[:10],
+        "approval_pending": bool((outcome.result or {}).get("approval_pending")),
         "anomaly": str((outcome.result or {}).get("anomaly") or outcome.error or "")[:200],
         "session_ref": outcome.session_ref or "",
         "native": str((outcome.result or {}).get("operation") or "") if job.get("kind") == native.NATIVE_KIND else "",

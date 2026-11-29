@@ -151,6 +151,20 @@ def test_a_file_that_changed_or_a_provider_that_cannot_attach_sends_nothing(stor
         assert provider.calls == []
 
 
+def test_reviewed_reply_is_pending_until_the_owner_approves_in_the_browser():
+    class ReviewedMail:
+        def reply(self, message_id, body, *, reply_all=False, attachments=None):
+            assert message_id == "ab12" and body == "Thanks, I confirm."
+            assert reply_all is False and not attachments
+            return {"action_id": "a" * 64, "status": "pending",
+                    "review_url": "https://review.example.test/a"}
+
+    outcome = native._gmail_reply({"message_id": "ab12", "body": "Thanks, I confirm.",
+                                   "account": "me@example.org"}, ReviewedMail())
+    assert outcome.status == "review_pending" and outcome.effects == []
+    assert outcome.refs == ["https://review.example.test/a"]
+
+
 def test_every_notice_that_asks_to_send_mail_shows_the_text_and_the_files(store):
     _task_with_email(store)
     task = store.get_task("t1")

@@ -78,7 +78,8 @@ def _synthetic_extract_from_job(signal: dict[str, Any], task: dict[str, Any]) ->
         "keep_full_content": False, "needs_thread": False,
         "job": {"status": meta.get("status"), "findings": meta.get("findings", []), "refs": meta.get("refs", []),
                 "next_steps": meta.get("next_steps", []), "effects": meta.get("effects", []),
-                "branch": meta.get("branch", ""), "repo": meta.get("repo", ""), "pr": meta.get("pr", ""), "base": meta.get("base", "")},
+                "branch": meta.get("branch", ""), "repo": meta.get("repo", ""), "pr": meta.get("pr", ""), "base": meta.get("base", ""),
+                "approval_pending": bool(meta.get("approval_pending"))},
     }
 
 
@@ -203,7 +204,7 @@ def _bound_task_id(signals: list[dict[str, Any]], store: Any = None) -> str:
 def _settle_draft(store: Any, task_id: str, signal: dict[str, Any], now: str) -> None:
     """After a successful external mail step, the drafted reply is no longer pending."""
     meta = signal.get("meta") or {}
-    if meta.get("status") != "succeeded" or not meta.get("proposal_id"):
+    if meta.get("status") != "succeeded" or meta.get("approval_pending") or not meta.get("proposal_id"):
         return
     try:
         proposal = store.get_proposal(meta["proposal_id"])
