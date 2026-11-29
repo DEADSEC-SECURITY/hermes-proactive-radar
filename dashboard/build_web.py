@@ -2,7 +2,7 @@
 """Generate dashboard/dist/index.js — the web-dashboard plugin bundle — from desktop/plugin.js.
 
 The desktop panel (desktop/plugin.js, Hermes Desktop `@hermes/plugin-sdk`) is the single source of truth for
-the Mesa design and all the component logic. The web dashboard uses a different, IIFE-based SDK
+the theme-aware design and all the component logic. The web dashboard uses a different, IIFE-based SDK
 (window.__HERMES_PLUGIN_SDK__). Rather than keep two copies in sync by hand, we reuse the desktop file's body
 (everything between `const BOARD_KEY` and `export default`) verbatim and wrap it with a small adapter that
 maps the desktop SDK surface (jsx/jsxs, useQuery/queryClient, ctx.rest, ScrollArea, SandboxedFrame, Badge,
@@ -31,7 +31,7 @@ function jsx(type, props, key) { return React.createElement(type, key === undefi
 var jsxs = jsx;
 var Fragment = React.Fragment;
 
-/* UI primitives: use the host DS where present, else a plain fallback that the Mesa CSS styles */
+/* UI primitives: use the host DS where present, else a plain fallback styled by Radar CSS */
 var Button = _C.Button || function (p) { var q = Object.assign({ type: "button", className: "rd-ghost" }, p); delete q.variant; delete q.size; return React.createElement("button", q, p.children); };
 var Badge = _C.Badge || function (p) { return React.createElement("span", { className: "rd-chip" }, p.children); };
 function ScrollArea(p) { return React.createElement("div", { className: cn("rd-scroll", p.className), style: { overflow: "auto", WebkitOverflowScrolling: "touch" } }, p.children); }
@@ -68,7 +68,7 @@ EPILOGUE = r"""
 /* wire the shimmed data layer */
 rest = _restImpl;
 
-/* inject the Mesa stylesheet (same CSS as the desktop panel) */
+/* inject the shared stylesheet (same CSS as the desktop panel) */
 try {
   if (!document.querySelector("style[data-radar-web]")) {
     var _s = document.createElement("style");
