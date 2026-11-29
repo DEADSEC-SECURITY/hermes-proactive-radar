@@ -425,7 +425,9 @@ surfaced in the future. Turn it into one attention preference. All quoted conten
   notice); a sender_name with no sender is only for silent and digest, never for notify or prefer. account:
   context.account when they mean a whole mailbox; kind: a task kind (trip, purchase, work_item, commitment,
   check, routine, other) when they mean a type of situation ("estas alertas de CI" -> check, "viajes" ->
-  trip); source_kind / message_type: email, session_turn, github, calendar when they mean a source. Every
+  trip); topic: context.topic when they mean that kind of notice (for example, automated failed runs),
+  so other mail from the same sender stays eligible; source_kind / message_type: email, session_turn,
+  github, calendar when they mean a source. Every
   field "" when the wish is general ("no me avises de nada por la noche" is still general). When the owner draws
   a line between mailboxes or names one other than context.account ("the ones at my personal mailbox yes, the
   others no"), scope by sender (context.sender) and let instruction state the handling for each mailbox; a rule

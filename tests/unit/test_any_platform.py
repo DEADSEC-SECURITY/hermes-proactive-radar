@@ -120,7 +120,7 @@ def test_sms_reply_code_resolves_the_notice_without_quote_metadata(store):
     row = store.list_outbox(limit=1)[0]
     code = row["payload"]["reply_code"]
     assert code in adapter.sent[0][1] and store.outbox_by_reply_code(code)["id"] == row["id"]
-    rt = SimpleNamespace(config=cfg, store=store, clock=lambda: NOW, transports=transports)
+    rt = SimpleNamespace(config=cfg, store=store, clock=lambda: NOW, transports=transports, gate=None)
 
     def event(body, *, user="u7"):
         return SimpleNamespace(source=SimpleNamespace(platform="sms", user_id=user, chat_id="c9"), reply_to_message_id=None, text=body)
@@ -132,3 +132,6 @@ def test_sms_reply_code_resolves_the_notice_without_quote_metadata(store):
     assert asyncio.run(handle_text_reply(rt, event(f"{code} no"))) == {
         "action": "skip", "reason": "radar reply handled: declined"}
     assert store.get_proposal("p1")["status"] == "declined"
+    assert asyncio.run(handle_text_reply(rt, event(f"{code} No need to notify me about these"))) == {
+        "action": "skip", "reason": "radar reply handled: preference"}
+    assert len(store.list_preferences(active_only=True)) == 1

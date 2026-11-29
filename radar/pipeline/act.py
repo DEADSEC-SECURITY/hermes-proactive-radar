@@ -311,12 +311,15 @@ def _merge_expectations(existing: list[Any], new: list[Any]) -> list[Any]:
 
 
 def _observation(signals: list[dict[str, Any]], task_kind: str) -> dict[str, Any]:
+    from ..preferences import topic_of_signal
+
     meta = (signals[0].get("meta") or {}) if signals else {}
     kind = signals[0].get("kind", "") if signals else ""
     return {
         "account": meta.get("account", ""), "sender": meta.get("sender", ""), "message_type": kind,
         "project": meta.get("project", ""), "kind": task_kind, "source_kind": meta.get("source_kind", kind),
         "repo": meta.get("repo", ""),
+        "topic": topic_of_signal(signals[0]) if signals else "",
     }
 
 

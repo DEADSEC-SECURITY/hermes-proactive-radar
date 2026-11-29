@@ -17,17 +17,22 @@ from ..i18n import language_name, t
 from ..llm import LlmError
 from ..models import canonical_hash
 from ..pipeline.schemas import PREFERENCE_SCHEMA, RISK_FLAGS
-from ..preferences import DIMENSIONS, EFFECTS, SCOPE_FIELDS, names_only_scope, new_preference
+from ..preferences import DIMENSIONS, EFFECTS, SCOPE_FIELDS, names_only_scope, new_preference, topic_of_signal
 from ..prompts import PREFERENCE_PROMPT
 
 log = logging.getLogger("radar.learn")
 
 MAX_INSTRUCTION = 300
-_SILENT = re.compile(r"no (me )?(avis|molest|notifi)|silenci|ignor|no quiero|deja de|dejar de|mute|stop (notify|telling)|don'?t (notify|tell|bother)|never (notify|tell)", re.I)
+_SILENT = re.compile(r"no (me )?(avis|molest|notifi)|silenci|ignor|no quiero|deja de|dejar de|mute|stop (notify|telling)|don'?t (notify|tell|bother)|never (notify|tell)|no need to notify|do not notify", re.I)
 _DIGEST = re.compile(r"resumen|digest|agrup|batch|summar", re.I)
 _NOTIFY = re.compile(r"av[ií]same siempre|siempre av|siempre me av|siempre quiero|urgente|interr[uú]mpeme|always (notify|tell|interrupt)|notify me always", re.I)
 _SENDER_CUE = re.compile(r"\b(este|esta|ese|esa|remitente|de [ée]l|de ella|sender|this person|this sender|him|her)\b", re.I)
 _ACCOUNT_CUE = re.compile(r"\b(cuenta|buz[oó]n|mailbox|account|inbox)\b", re.I)
+
+
+def failed_run_cue(text: str) -> bool:
+    return bool(re.search(r"\b(?:failed|failure|errored|failing)\b", text, re.I)
+                and re.search(r"\b(?:run|runs|workflow|pipeline|build|job)\b", text, re.I))
 
 
 def iso(value: datetime) -> str:
@@ -42,7 +47,7 @@ def _address(sender: str) -> str:
 
 def notice_context(store: Any, task_id: str | None) -> dict[str, Any]:
     """What the owner was looking at: the task and the latest email behind it."""
-    context: dict[str, Any] = {"task_title": "", "kind": "", "sender": "", "account": "", "source_kind": "", "message_type": "", "subject": ""}
+    context: dict[str, Any] = {"task_title": "", "kind": "", "sender": "", "account": "", "source_kind": "", "message_type": "", "subject": "", "topic": ""}
     if not task_id:
         return context
     try:
@@ -62,6 +67,7 @@ def notice_context(store: Any, task_id: str | None) -> dict[str, Any]:
             "sender": _address(meta.get("sender", "")), "account": str(meta.get("account") or "").lower(),
             "source_kind": str(meta.get("source_kind") or latest.get("kind") or ""), "message_type": str(latest.get("kind") or ""),
             "subject": str(latest.get("title") or "")[:200],
+            "topic": topic_of_signal(latest),
         })
     return context
 
@@ -94,10 +100,14 @@ def fallback_preference(text: str, context: dict[str, Any]) -> dict[str, Any]:
     lowered = " ".join(str(text or "").split())
     effect = "notify" if _NOTIFY.search(lowered) else "digest" if _DIGEST.search(lowered) else "silent" if _SILENT.search(lowered) else "prefer"
     scope: dict[str, str] = {}
-    if context.get("account") and _ACCOUNT_CUE.search(lowered):
+    if context.get("topic") == "failed_run" and failed_run_cue(lowered):
+        scope["topic"] = "failed_run"
+    elif context.get("account") and _ACCOUNT_CUE.search(lowered):
         scope["account"] = str(context["account"])
     elif context.get("sender") and (_SENDER_CUE.search(lowered) or effect in ("silent", "notify")):
         scope["sender"] = str(context["sender"])
+    elif context.get("topic") and re.search(r"\b(?:run|workflow|pipeline|build|job|this|these|those)\b", lowered, re.I):
+        scope["topic"] = str(context["topic"])
     elif context.get("kind"):
         scope["kind"] = str(context["kind"])
     return {"dimension": "notification", "effect": effect, "scope": scope, "exceptions": (), "instruction": lowered[:MAX_INSTRUCTION] or "-"}
@@ -294,7 +304,10 @@ async def learn_preference(rt: Any, *, text: str, task_id: str | None, actor: st
     context = reply_context(store, task_id, outbox_row)
     data: dict[str, Any] | None = None
     how = "fallback"
-    if getattr(gate, "available", False):
+    if context.get("topic") == "failed_run" and failed_run_cue(text):
+        data = fallback_preference(text, context)
+        how = "explicit_topic"
+    elif getattr(gate, "available", False):
         try:
             raw = await gate.structured(
                 "preference", instructions=PREFERENCE_PROMPT.format(language=language_name(language)),
