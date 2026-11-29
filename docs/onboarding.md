@@ -159,7 +159,7 @@ Answer any notice with what you want changed and Radar stores it as a scoped pre
 
 One hour after starting, and then every 24 h, Radar looks for patterns in the signals (mail, GitHub, chat turns, job results). When it finds one worth automating you get an "Automate" proposal in the summary (it never runs on its own); accepting it creates a host cron that delivers in your chat and whose outputs come back to the radar; dismissing it silences it. `/radar patterns` shows what was detected.
 
-The Hermes Desktop panel loads on its own once the plugin is installed (Capabilities → Plugins → Rescan if it does not show up; the plugin must be in `plugins.enabled` for its backend to mount). It shows the tasks by status as object cards (boarding pass, receipt, PR, calendar leaf, label, dial), with a side drawer for the detail: thread, proposals with the same buttons as Telegram, drafts, report, and below patterns, preferences and the card kinds (the ones the model designs for repeated tasks can be disabled there).
+The Hermes Desktop panel loads on its own once the plugin is installed (Capabilities → Plugins → Rescan if it does not show up; the plugin must be in `plugins.enabled` for its backend to mount). Its Tasks tab groups work by status. Open a task to see its context, proposals, draft, and any additional report findings or job results. The Attention rules tab lets you search and edit rules, with patterns listed below.
 
 ## 5. Check
 

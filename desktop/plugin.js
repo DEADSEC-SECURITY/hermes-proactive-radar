@@ -5,7 +5,7 @@
  * Task details retain the model's artifact data without using a separate card theme.
  */
 import {
-  ROUTES_AREA, SIDEBAR_NAV_AREA, SandboxedFrame, Badge, Button, ScrollArea, Skeleton,
+  ROUTES_AREA, SIDEBAR_NAV_AREA, Badge, Button, ScrollArea, Skeleton,
   useQuery, queryClient, relativeTime, cn,
 } from '@hermes/plugin-sdk'
 import { jsx, jsxs } from 'react/jsx-runtime'
@@ -20,7 +20,7 @@ const TEXT = {
     board: 'Tablero', rules: 'Reglas', empty: 'Nada en el radar.', emptyHint: 'Cuando llegue algo que merezca tu atención, aparecerá aquí.',
     error: 'El panel no se pudo cargar: ', proposals: 'Propuestas', proposal: 'propuesta', checklist: 'Pendiente',
     draft: 'Propongo responder', context: 'Correo', later: 'Recordar mañana', mute: 'No avisar más', done: 'Ya está resuelto',
-    report: 'Ver informe', hideReport: 'Ocultar informe', waiting: 'en espera', executing: 'en marcha',
+    report: 'Ver informe', hideReport: 'Ocultar informe', reportChecklist: 'Lista de pasos', reportSignals: 'Fuentes', reportJobs: 'Trabajo realizado', reportEmpty: 'Aún no hay hallazgos ni resultados adicionales.', reportError: 'No se pudo cargar el informe.', waiting: 'en espera', executing: 'en marcha',
     nothingPending: 'Nada que decidir ahora.', due: 'Vence', jobRunning: 'trabajando', priorityHigh: 'prioridad alta',
     forget: 'Quitar', dismiss: 'Descartar', confirm: 'Confirmar', save: 'Guardar', instruction: 'Qué quieres que cambie…', sender: 'remitente (opcional)',
     effects: { silent: 'no avisar', digest: 'solo resumen', notify: 'avisar siempre', prefer: 'preferir' },
@@ -55,7 +55,7 @@ const TEXT = {
     board: 'Board', rules: 'Rules', empty: 'Nothing on the radar.', emptyHint: 'When something deserves your attention, it shows up here.',
     error: 'The panel could not load: ', proposals: 'Proposals', proposal: 'proposal', checklist: 'Pending',
     draft: 'Suggested reply', context: 'Email', later: 'Remind me tomorrow', mute: 'Stop notifying', done: 'Already resolved',
-    report: 'Show report', hideReport: 'Hide report', waiting: 'waiting', executing: 'running',
+    report: 'Show report', hideReport: 'Hide report', reportChecklist: 'Checklist', reportSignals: 'Sources', reportJobs: 'Work done', reportEmpty: 'No additional findings or results yet.', reportError: 'The report could not be loaded.', waiting: 'waiting', executing: 'running',
     nothingPending: 'Nothing to decide right now.', due: 'Due', jobRunning: 'working', priorityHigh: 'high priority',
     forget: 'Remove', dismiss: 'Dismiss', confirm: 'Confirm', save: 'Save', instruction: 'What should change…', sender: 'sender (optional)',
     effects: { silent: 'never notify', digest: 'digest only', notify: 'always notify', prefer: 'prefer' },
@@ -263,7 +263,14 @@ const STYLE = `
 .rd-context,.rd-proposal{border:1px solid var(--rd-line);padding:10px}
 .rd-proposal{margin-bottom:8px;font-size:.875rem}
 .rd-proposal-detail{margin-top:6px;border:1px solid var(--rd-line);padding:8px;font-size:.75rem;white-space:pre-wrap}
-.rd-report{margin-top:8px;height:480px;overflow:hidden;border:1px solid var(--rd-line)}
+.rd-report{margin-top:8px;border-top:1px solid var(--rd-line);padding-top:12px;display:flex;flex-direction:column;gap:14px}
+.rd-report h3{font-family:var(--rd-mono);font-size:.7rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--rd-dim);margin:0 0 7px}
+.rd-report-item{border:1px solid var(--rd-line);padding:10px 12px;margin-top:6px;font-size:.82rem;line-height:1.45;overflow-wrap:anywhere}
+.rd-report-item:first-of-type{margin-top:0}
+.rd-report-item b{font-weight:650}
+.rd-report-item p{color:var(--rd-sub);margin:5px 0 0;white-space:pre-wrap}
+.rd-report-meta{font-family:var(--rd-mono);font-size:.68rem;color:var(--rd-dim);margin-top:3px}
+.rd-report-empty{color:var(--rd-dim);font-size:.82rem}
 .rd-compose{border-top:1px solid var(--rd-line);padding:11px 14px;display:flex;flex-direction:column;gap:8px;background:var(--rd-panel)}
 .rd-compose textarea{font:inherit;font-size:.86rem;border:1px solid var(--rd-line);border-radius:var(--rd-radius);padding:9px 11px;resize:vertical;min-height:52px;background:var(--rd-desk);color:var(--rd-ink)}
 .rd-compose .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -425,15 +432,40 @@ function Proposal({ proposal, t, onFeedback }) {
 
 function ReportFrame({ taskId, t }) {
   const [open, setOpen] = useState(false)
-  const [src, setSrc] = useState('')
+  const [detail, setDetail] = useState(null)
+  const [error, setError] = useState('')
   useEffect(() => {
+    if (!open) return undefined
     let alive = true
-    if (open && !src) rest(`/tasks/${taskId}/report`).then((r) => { if (alive) setSrc(r.data_url || '') }).catch(() => {})
+    setDetail(null); setError('')
+    rest(`/tasks/${taskId}`).then((r) => { if (alive) setDetail(r) }).catch(() => { if (alive) setError(t.reportError) })
     return () => { alive = false }
   }, [open, taskId])
+  const checklist = (detail && detail.checklist) || []
+  const jobs = (detail && detail.jobs) || []
+  const signals = (detail && detail.signals) || []
   return jsxs('div', { children: [
     jsx(RadarButton, { size: 'sm', variant: 'ghost', onClick: () => setOpen(!open), children: open ? t.hideReport : t.report }),
-    open && src ? jsx('div', { className: 'rd-report', children: jsx(SandboxedFrame, { src, title: `Radar ${taskId}`, className: 'h-full w-full' }) }) : null,
+    open ? jsxs('div', { className: 'rd-report', 'aria-label': t.report, children: [
+      error ? jsx('div', { className: 'rd-report-empty', role: 'alert', children: error }) : null,
+      !detail && !error ? jsx('div', { className: 'rd-report-empty', children: '…' }) : null,
+      detail && !checklist.length && !jobs.length && !signals.length ? jsx('div', { className: 'rd-report-empty', children: t.reportEmpty }) : null,
+      checklist.length ? jsxs('section', { children: [jsx('h3', { children: t.reportChecklist }), ...checklist.map((item, i) => jsxs('div', { className: 'rd-report-item', children: [
+        jsx('b', { children: item.item }),
+        jsx('div', { className: 'rd-report-meta', children: item.status || '' }),
+        item.note ? jsx('p', { children: item.note }) : null,
+      ] }, i))] }) : null,
+      jobs.length ? jsxs('section', { children: [jsx('h3', { children: t.reportJobs }), ...jobs.map((job, i) => jsxs('div', { className: 'rd-report-item', children: [
+        jsx('b', { children: job.kind || t.reportJobs }),
+        jsx('div', { className: 'rd-report-meta', children: job.status || '' }),
+        job.summary || job.error ? jsx('p', { children: job.summary || job.error }) : null,
+      ] }, job.id || i))] }) : null,
+      signals.length ? jsxs('section', { children: [jsx('h3', { children: t.reportSignals }), ...signals.map((signal, i) => jsxs('div', { className: 'rd-report-item', children: [
+        jsx('b', { children: signal.title || signal.kind || t.reportSignals }),
+        jsx('div', { className: 'rd-report-meta', children: [signal.kind, signal.occurred_at && String(signal.occurred_at).slice(0, 16), signal.meta && signal.meta.sender].filter(Boolean).join(' · ') }),
+        signal.snippet ? jsx('p', { children: signal.snippet }) : null,
+      ] }, signal.id || i))] }) : null,
+    ] }) : null,
   ] })
 }
 
