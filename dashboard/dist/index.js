@@ -18,7 +18,6 @@ var Fragment = React.Fragment;
 
 /* UI primitives: use the host DS where present, else a plain fallback styled by Radar CSS */
 var Button = _C.Button || function (p) { var q = Object.assign({ type: "button", className: "rd-ghost" }, p); delete q.variant; delete q.size; return React.createElement("button", q, p.children); };
-var Badge = _C.Badge || function (p) { return React.createElement("span", { className: "rd-chip" }, p.children); };
 function ScrollArea(p) { return React.createElement("div", { className: cn("rd-scroll", p.className), style: { overflow: "auto", WebkitOverflowScrolling: "touch" } }, p.children); }
 function Skeleton(p) { return React.createElement("div", { className: cn(p.className), style: { background: "var(--rd-panel)", borderRadius: "8px", height: "1.2em" } }); }
 
@@ -57,15 +56,15 @@ const TEXT = {
     board: 'Tablero', rules: 'Reglas', empty: 'Nada en el radar.', emptyHint: 'Cuando llegue algo que merezca tu atención, aparecerá aquí.',
     error: 'El panel no se pudo cargar: ', proposals: 'Propuestas', proposal: 'propuesta', checklist: 'Pendiente',
     draft: 'Propongo responder', context: 'Correo', later: 'Recordar mañana', mute: 'No avisar más', done: 'Ya está resuelto',
-    report: 'Ver informe', hideReport: 'Ocultar informe', reportChecklist: 'Lista de pasos', reportSignals: 'Fuentes', reportJobs: 'Trabajo realizado', reportEmpty: 'Aún no hay hallazgos ni resultados adicionales.', reportError: 'No se pudo cargar el informe.', waiting: 'en espera', executing: 'en marcha',
-    nothingPending: 'Nada que decidir ahora.', due: 'Vence', jobRunning: 'trabajando', priorityHigh: 'prioridad alta',
+    reportChecklist: 'Lista de pasos', reportSignals: 'Fuentes', reportJobs: 'Trabajo realizado', reportError: 'No se pudo cargar la actividad.', waiting: 'en espera', executing: 'en marcha',
+    due: 'Vence', jobRunning: 'trabajando', priorityHigh: 'prioridad alta',
     forget: 'Quitar', dismiss: 'Descartar', confirm: 'Confirmar', save: 'Guardar', instruction: 'Qué quieres que cambie…', sender: 'remitente (opcional)',
     effects: { silent: 'no avisar', digest: 'solo resumen', notify: 'avisar siempre', prefer: 'preferir' },
     status: { needs_user: 'Te toca', in_progress: 'En marcha', open: 'Abiertas', waiting: 'Esperando', snoozed: 'Pospuestas' },
     mutedGroup: 'Silenciadas', unmute: 'Reactivar', muted: 'Silenciada: no volverá a avisar.', unmuted: 'Reactivada.',
     patterns: 'Patrones', preferences: 'Reglas de atención', suggestions: 'Te propone una regla', kinds: 'Tipos de tarjeta',
     selected: 'seleccionadas', doneN: 'marcadas como hechas', muteN: 'silenciadas', laterN: 'pospuestas', clearSel: 'Quitar selección',
-    send: 'Enviar', sent: 'Anotado, lo retomo', composePlaceholder: 'Escribe para continuar la tarea…', composeHint: 'Se lo paso al asistente para que siga · ⌘+Enter',
+    send: 'Enviar', sent: 'Anotado, lo retomo', composePlaceholder: 'Escribe para continuar la tarea…',
     stackMore: (n) => `${n} parecidas · ver todas`, stackCollapse: (n) => `Apilar ${n}`,
     noPatterns: 'Aún no hay patrones.', noPrefs: 'Sin reglas guardadas.', daysLeft: (n) => (n === 0 ? 'hoy' : n === 1 ? 'mañana' : n < 0 ? `hace ${-n} días` : `faltan ${n} días`),
     depart: 'Salida', back: 'Vuelta', total: 'Total', order: 'Pedido', vendor: 'Vendedor', delivery: 'Entrega', branch: 'rama', pr: 'PR en borrador',
@@ -86,21 +85,22 @@ const TEXT = {
     rulesView: 'Ver detalles', rulesScopeNames: { account: 'Cuenta', sender: 'Remitente', sender_name: 'Nombre del remitente', message_type: 'Tipo de mensaje', project: 'Proyecto', kind: 'Tipo de tarea', source_kind: 'Origen', repo: 'Repositorio', subject_stem: 'Asunto' },
     rulesDimensionNames: { notification: 'Notificaciones', investigation: 'Investigaciones', response: 'Respuestas' },
     rulesEffectHelp: { silent: 'Sin avisos para lo que coincida', digest: 'Agrupar en un resumen', notify: 'Avisar de cada elemento', prefer: 'Dar más prioridad' },
+    focusDetails: 'Más detalles', hideDetails: 'Ocultar detalles', moreActions: 'Más acciones', messageHermes: 'Escribir a Hermes sobre esta tarea…', decisionNeeded: 'Necesita tu decisión',
   },
   en: {
     title: 'Radar', tasks: 'tracked', working: 'jobs running', youHave: 'need you', refresh: 'Refresh',
     board: 'Board', rules: 'Rules', empty: 'Nothing on the radar.', emptyHint: 'When something deserves your attention, it shows up here.',
     error: 'The panel could not load: ', proposals: 'Proposals', proposal: 'proposal', checklist: 'Pending',
     draft: 'Suggested reply', context: 'Email', later: 'Remind me tomorrow', mute: 'Stop notifying', done: 'Already resolved',
-    report: 'Show report', hideReport: 'Hide report', reportChecklist: 'Checklist', reportSignals: 'Sources', reportJobs: 'Work done', reportEmpty: 'No additional findings or results yet.', reportError: 'The report could not be loaded.', waiting: 'waiting', executing: 'running',
-    nothingPending: 'Nothing to decide right now.', due: 'Due', jobRunning: 'working', priorityHigh: 'high priority',
+    reportChecklist: 'Checklist', reportSignals: 'Sources', reportJobs: 'Work done', reportError: 'Activity could not be loaded.', waiting: 'waiting', executing: 'running',
+    due: 'Due', jobRunning: 'working', priorityHigh: 'high priority',
     forget: 'Remove', dismiss: 'Dismiss', confirm: 'Confirm', save: 'Save', instruction: 'What should change…', sender: 'sender (optional)',
     effects: { silent: 'never notify', digest: 'digest only', notify: 'always notify', prefer: 'prefer' },
     status: { needs_user: 'Your call', in_progress: 'In progress', open: 'Open', waiting: 'Waiting', snoozed: 'Snoozed' },
     mutedGroup: 'Muted', unmute: 'Unmute', muted: 'Muted: it will not notify again.', unmuted: 'Unmuted.',
     patterns: 'Patterns', preferences: 'Attention rules', suggestions: 'Suggested rule', kinds: 'Card kinds',
     selected: 'selected', doneN: 'marked done', muteN: 'muted', laterN: 'snoozed', clearSel: 'Clear selection',
-    send: 'Send', sent: 'Noted, I\'ll pick it up', composePlaceholder: 'Write to continue this task…', composeHint: 'Goes to the assistant to continue · ⌘+Enter',
+    send: 'Send', sent: 'Noted, I\'ll pick it up', composePlaceholder: 'Write to continue this task…',
     stackMore: (n) => `${n} similar · show all`, stackCollapse: (n) => `Stack ${n}`,
     noPatterns: 'No patterns yet.', noPrefs: 'No rules saved.', daysLeft: (n) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : n < 0 ? `${-n} days ago` : `${n} days left`),
     depart: 'Departs', back: 'Returns', total: 'Total', order: 'Order', vendor: 'Vendor', delivery: 'Delivery', branch: 'branch', pr: 'draft PR',
@@ -121,6 +121,7 @@ const TEXT = {
     rulesView: 'View details', rulesScopeNames: { account: 'Account', sender: 'Sender', sender_name: 'Sender name', message_type: 'Message type', project: 'Project', kind: 'Task kind', source_kind: 'Source', repo: 'Repository', subject_stem: 'Subject' },
     rulesDimensionNames: { notification: 'Notifications', investigation: 'Investigations', response: 'Replies' },
     rulesEffectHelp: { silent: 'No alerts for matching items', digest: 'Group into a digest', notify: 'Alert on every matching item', prefer: 'Raise priority' },
+    focusDetails: 'More details', hideDetails: 'Hide details', moreActions: 'More actions', messageHermes: 'Message Hermes about this task…', decisionNeeded: 'Needs your decision',
   },
 }
 const STATUS_ORDER = ['needs_user', 'in_progress', 'open', 'waiting', 'snoozed']
@@ -137,7 +138,6 @@ const STYLE = `
   --rd-hair:color-mix(in srgb,var(--rd-ink) 10%,transparent);
   --rd-accent:var(--dt-ring,var(--color-ring,var(--rd-ink)));
   --rd-brick:var(--color-destructive,#e66b6b); --rd-amber:var(--color-warning,#ffbd38);
-  --rd-olive:var(--color-success,#4ade80);
   --rd-ui:var(--theme-font-sans,var(--dt-font-sans,system-ui,sans-serif));
   --rd-mono:var(--theme-font-mono,var(--dt-font-mono,ui-monospace,monospace));
   --rd-radius:var(--theme-radius,8px);
@@ -200,8 +200,6 @@ const STYLE = `
 .rd-task-open{flex:none;align-self:center;color:var(--rd-dim);font-size:.72rem;font-weight:600;white-space:nowrap}
 .rd-task-card:hover .rd-task-open{color:var(--rd-ink)}
 @media (max-width:620px){.rd-task-card{gap:11px;padding:14px}.rd-task-open,.rd-stackmore{display:none}}
-.rd-chip{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;padding:1px 7px;border-radius:999px;border:1px solid var(--rd-line);font-size:.66rem;color:var(--rd-dim);font-family:var(--rd-ui);font-weight:600}
-.rd-chip[data-live="true"]::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--rd-olive);animation:rd-pulse 1.6s ease-in-out infinite}
 
 /* stacked similar tasks keep the same row shape as individual tasks */
 .rd-stackcard{min-height:96px}
@@ -287,12 +285,19 @@ const STYLE = `
 
 /* task detail panel */
 .rd-scrim{position:fixed;inset:0;z-index:80;background:color-mix(in srgb,var(--rd-desk) 78%,transparent);display:flex;align-items:center;justify-content:center;padding:24px;animation:rd-fade .16s ease}
-.rd-focus{display:flex;width:100%;max-width:760px;max-height:88%;animation:rd-pop .2s cubic-bezier(.2,.8,.3,1)}
+.rd-focus{display:flex;width:100%;max-width:700px;max-height:88%;animation:rd-pop .2s cubic-bezier(.2,.8,.3,1)}
 .rd-focus-panel{flex:1 1 auto;min-width:0;background:var(--rd-paper);border:1px solid var(--rd-line);border-radius:var(--rd-radius);box-shadow:var(--rd-shb);display:flex;flex-direction:column;max-height:88vh;overflow:hidden}
 .rd-focus-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:15px 16px 11px;border-bottom:1px solid var(--rd-line)}
 .rd-focus-eyebrow{font-family:var(--rd-ui);font-weight:700;font-size:.63rem;letter-spacing:.14em;text-transform:uppercase;color:var(--rd-dim)}
 .rd-focus-title{font-size:1.1rem;font-weight:700;line-height:1.22;margin-top:3px}
-.rd-focus-body{padding:14px 16px;overflow:auto;display:flex;flex-direction:column;gap:12px;min-height:0;flex:1}
+.rd-focus-body{padding:18px 20px;overflow:auto;display:flex;flex-direction:column;gap:16px;min-height:0;flex:1}
+.rd-focus-summary{margin:0;color:var(--rd-sub);font-size:.9rem;line-height:1.5}
+.rd-focus-section-title{font-family:var(--rd-mono);font-size:.68rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--rd-dim);margin:0 0 9px}
+.rd-disclosure{display:inline-flex;align-items:center;gap:7px;align-self:flex-start;padding:4px 0;background:transparent;border:0;color:var(--rd-sub);font:inherit;font-size:.8rem;font-weight:600;cursor:pointer}
+.rd-disclosure:hover{color:var(--rd-ink)}
+.rd-disclosure .chev{display:inline-block;transition:transform .15s ease}
+.rd-disclosure[aria-expanded="true"] .chev{transform:rotate(90deg)}
+.rd-focus-extra{display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--rd-line);padding-top:14px}
 .rd-artifact{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;border:1px solid var(--rd-line);padding:12px}
 .rd-artifact-item{min-width:0;display:flex;flex-direction:column;gap:3px;overflow-wrap:anywhere}
 .rd-artifact-item .k{font-family:var(--rd-mono);font-size:.68rem;color:var(--rd-dim);text-transform:uppercase}
@@ -300,7 +305,8 @@ const STYLE = `
 .rd-context,.rd-proposal{border:1px solid var(--rd-line);padding:10px}
 .rd-proposal{margin-bottom:8px;font-size:.875rem}
 .rd-proposal-detail{margin-top:6px;border:1px solid var(--rd-line);padding:8px;font-size:.75rem;white-space:pre-wrap}
-.rd-report{margin-top:8px;border-top:1px solid var(--rd-line);padding-top:12px;display:flex;flex-direction:column;gap:14px}
+.rd-report{border-top:1px solid var(--rd-line);padding-top:12px;display:flex;flex-direction:column;gap:14px}
+.rd-focus-extra>.rd-report:first-child{border-top:0;padding-top:0}
 .rd-report h3{font-family:var(--rd-mono);font-size:.7rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--rd-dim);margin:0 0 7px}
 .rd-report-item{border:1px solid var(--rd-line);padding:10px 12px;margin-top:6px;font-size:.82rem;line-height:1.45;overflow-wrap:anywhere}
 .rd-report-item:first-of-type{margin-top:0}
@@ -308,10 +314,14 @@ const STYLE = `
 .rd-report-item p{color:var(--rd-sub);margin:5px 0 0;white-space:pre-wrap}
 .rd-report-meta{font-family:var(--rd-mono);font-size:.68rem;color:var(--rd-dim);margin-top:3px}
 .rd-report-empty{color:var(--rd-dim);font-size:.82rem}
-.rd-compose{border-top:1px solid var(--rd-line);padding:11px 14px;display:flex;flex-direction:column;gap:8px;background:var(--rd-panel)}
-.rd-compose textarea{font:inherit;font-size:.86rem;border:1px solid var(--rd-line);border-radius:var(--rd-radius);padding:9px 11px;resize:vertical;min-height:52px;background:var(--rd-desk);color:var(--rd-ink)}
-.rd-compose .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.rd-compose .hint{font-size:.72rem;color:var(--rd-dim);min-width:0}
+.rd-focus-footer{border-top:1px solid var(--rd-line);padding:14px 20px;display:flex;flex-direction:column;gap:14px}
+.rd-task-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.rd-more-actions{padding-left:8px;border-left:1px solid var(--rd-line)}
+.rd-compose{border-top:1px solid var(--rd-line);padding-top:14px;display:flex;flex-direction:column;gap:8px}
+.rd-compose-trigger{width:100%;min-height:38px;padding:9px 11px;border:1px solid var(--rd-line);background:transparent;color:var(--rd-dim);font:inherit;font-size:.84rem;text-align:left;cursor:text}
+.rd-compose-trigger:hover{border-color:var(--rd-dim);color:var(--rd-sub)}
+.rd-compose textarea{font:inherit;font-size:.86rem;border:1px solid var(--rd-line);border-radius:var(--rd-radius);padding:9px 11px;resize:vertical;min-height:72px;background:var(--rd-desk);color:var(--rd-ink)}
+.rd-compose .row{display:flex;justify-content:flex-end;align-items:center;gap:8px}
 /* info modal — a rule or a pattern opened for its full detail */
 .rd-info{width:100%;max-width:430px;max-height:84%;background:var(--rd-paper);border:1px solid var(--rd-line);border-radius:var(--rd-radius);box-shadow:var(--rd-shb);display:flex;flex-direction:column;overflow:hidden;animation:rd-pop .2s cubic-bezier(.2,.8,.3,1)}
 .rd-info-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:15px 16px 12px;border-bottom:1px solid var(--rd-line)}
@@ -325,10 +335,9 @@ const STYLE = `
 .rd-info-foot{display:flex;flex-wrap:wrap;gap:7px;justify-content:flex-end;padding:11px 14px;border-top:1px solid var(--rd-line);background:var(--rd-panel)}
 @keyframes rd-fade{from{opacity:0}to{opacity:1}}
 @keyframes rd-pop{from{opacity:0;transform:scale(.97) translateY(6px)}to{opacity:1;transform:none}}
-@keyframes rd-pulse{0%,100%{opacity:.4}50%{opacity:1}}
 @media (max-width:760px){.rd-focus{flex-direction:column;overflow:auto}.rd-focus-panel{max-height:none}}
 @media (max-width:520px){.rd-head{padding:16px 0;gap:8px}.rd-tab{padding:8px}.rd-scrim{padding:10px}.rd-focus{gap:10px}.rd-focus-panel{max-height:calc(100dvh - 20px)}.rd-batchbar{left:0;transform:none}}
-@media (prefers-reduced-motion:reduce){.rd-obj,.rd-scrim,.rd-focus{transition:none;animation:none}.rd-chip[data-live="true"]::before{animation:none}}
+@media (prefers-reduced-motion:reduce){.rd-obj,.rd-scrim,.rd-focus{transition:none;animation:none}}
 `
 
 function ago(value) {
@@ -459,7 +468,7 @@ function Proposal({ proposal, t, onFeedback }) {
   return jsxs('div', { className: 'rd-proposal', children: [
     jsxs('div', { className: 'flex items-start justify-between gap-2', children: [
       jsxs('div', { children: [jsx('div', { className: 'font-medium', children: isNews ? (proposal.message || proposal.title) : proposal.title }), proposal.reason ? jsx('div', { className: 'text-xs', style: { color: 'var(--rd-sub)' }, children: proposal.reason }) : null] }),
-      jsxs('div', { className: 'flex shrink-0 flex-col items-end gap-0.5 text-[10px]', style: { color: 'var(--rd-dim)' }, children: [isNews ? null : jsx(Badge, { variant: 'secondary', className: 'text-[10px]', children: proposal.action_class }), inFlight ? jsx('span', { children: proposal.status === 'waiting' ? `${t.waiting}${proposal.wait_reason ? ': ' + proposal.wait_reason : ''}` : t.executing }) : null] }),
+      inFlight ? jsx('span', { className: 'shrink-0 text-[10px]', style: { color: 'var(--rd-dim)' }, children: proposal.status === 'waiting' ? `${t.waiting}${proposal.wait_reason ? ': ' + proposal.wait_reason : ''}` : t.executing }) : null,
     ] }),
     proposal.draft ? jsxs('div', { className: 'mt-1 rounded p-2 text-xs whitespace-pre-wrap', style: { background: 'var(--rd-panel)' }, children: [jsx('b', { children: `${t.draft}: ` }), proposal.draft, proposal.draft_truncated ? '…' : ''] }) : null,
     detail ? jsx('div', { className: 'rd-proposal-detail', children: detail }) : null,
@@ -467,26 +476,13 @@ function Proposal({ proposal, t, onFeedback }) {
   ] })
 }
 
-function ReportFrame({ taskId, t }) {
-  const [open, setOpen] = useState(false)
-  const [detail, setDetail] = useState(null)
-  const [error, setError] = useState('')
-  useEffect(() => {
-    if (!open) return undefined
-    let alive = true
-    setDetail(null); setError('')
-    rest(`/tasks/${taskId}`).then((r) => { if (alive) setDetail(r) }).catch(() => { if (alive) setError(t.reportError) })
-    return () => { alive = false }
-  }, [open, taskId])
+function ActivityDetails({ detail, t }) {
+  if (!detail) return null
   const checklist = (detail && detail.checklist) || []
   const jobs = (detail && detail.jobs) || []
   const signals = (detail && detail.signals) || []
-  return jsxs('div', { children: [
-    jsx(RadarButton, { size: 'sm', variant: 'ghost', onClick: () => setOpen(!open), children: open ? t.hideReport : t.report }),
-    open ? jsxs('div', { className: 'rd-report', 'aria-label': t.report, children: [
-      error ? jsx('div', { className: 'rd-report-empty', role: 'alert', children: error }) : null,
-      !detail && !error ? jsx('div', { className: 'rd-report-empty', children: '…' }) : null,
-      detail && !checklist.length && !jobs.length && !signals.length ? jsx('div', { className: 'rd-report-empty', children: t.reportEmpty }) : null,
+  if (!checklist.length && !jobs.length && !signals.length) return null
+  return jsxs('div', { className: 'rd-report', children: [
       checklist.length ? jsxs('section', { children: [jsx('h3', { children: t.reportChecklist }), ...checklist.map((item, i) => jsxs('div', { className: 'rd-report-item', children: [
         jsx('b', { children: item.item }),
         jsx('div', { className: 'rd-report-meta', children: item.status || '' }),
@@ -502,7 +498,6 @@ function ReportFrame({ taskId, t }) {
         jsx('div', { className: 'rd-report-meta', children: [signal.kind, signal.occurred_at && String(signal.occurred_at).slice(0, 16), signal.meta && signal.meta.sender].filter(Boolean).join(' · ') }),
         signal.snippet ? jsx('p', { children: signal.snippet }) : null,
       ] }, signal.id || i))] }) : null,
-    ] }) : null,
   ] })
 }
 
@@ -518,8 +513,10 @@ function artifactValue(value) {
   if (typeof value === 'boolean') return value ? 'Yes' : 'No'
   return String(value)
 }
-function ArtifactDetails({ task, t }) {
-  const rows = Object.entries(task.artifact || {}).filter(([key, value]) => key !== 'layout' && artifactValue(value))
+function artifactRows(task) {
+  return Object.entries(task.artifact || {}).filter(([key, value]) => key !== 'layout' && key !== 'draft' && typeof value !== 'boolean' && artifactValue(value))
+}
+function ArtifactDetails({ rows, t }) {
   if (!rows.length) return null
   return jsx('div', { className: 'rd-artifact', 'aria-label': t.details, children: rows.map(([key, value]) => jsxs('div', { className: 'rd-artifact-item', children: [
     jsx('span', { className: 'k', children: key.replace(/_/g, ' ') }),
@@ -529,8 +526,24 @@ function ArtifactDetails({ task, t }) {
 function Focus({ task, kind, t, language, onClose, onFeedback, onDismiss }) {
   const [msg, setMsg] = useState('')
   const [sending, setSending] = useState(false)
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
+  const [composeOpen, setComposeOpen] = useState(false)
+  const [fullDetail, setFullDetail] = useState(null)
+  const [detailError, setDetailError] = useState('')
+  const composeRef = useRef(null)
   const proposals = task.proposals || []
-  const missing = (task.checklist || []).filter((c) => c.status === 'missing')
+  const artifact = artifactRows(task)
+  const hasContext = task.context && (task.context.sender || task.context.excerpt)
+  const draft = task.draft && !proposals.some((p) => p.draft) ? task.draft : ''
+  const hasActivity = fullDetail && ((fullDetail.checklist || []).length || (fullDetail.jobs || []).length || (fullDetail.signals || []).length)
+  const hasDetails = artifact.length || (!proposals.length && hasContext) || (task.entities && task.entities.pr) || draft || hasActivity || detailError
+  useEffect(() => {
+    let alive = true
+    rest(`/tasks/${task.id}`).then((result) => { if (alive) setFullDetail(result) })
+      .catch(() => { if (alive) setDetailError(t.reportError) })
+    return () => { alive = false }
+  }, [task.id])
   const act = (action) => {
     if (action === 'later') { post(`/tasks/${task.id}/action`, { action }).then((r) => onFeedback(r)).catch((e) => onFeedback({ outcome: 'error', text: String(e) })); return }
     onClose(); onDismiss([task.id], action)
@@ -538,34 +551,48 @@ function Focus({ task, kind, t, language, onClose, onFeedback, onDismiss }) {
   const send = () => {
     const text = msg.trim(); if (!text || sending) return
     setSending(true)
-    post(`/tasks/${task.id}/say`, { text }).then(() => { setMsg(''); onFeedback({ outcome: 'ok', text: t.sent }) })
+    post(`/tasks/${task.id}/say`, { text }).then(() => { setMsg(''); setComposeOpen(false); onFeedback({ outcome: 'ok', text: t.sent }) })
       .catch((e) => onFeedback({ outcome: 'error', text: String(e) })).finally(() => setSending(false))
   }
+  const openCompose = () => { setComposeOpen(true); setTimeout(() => { if (composeRef.current) composeRef.current.focus() }, 0) }
   return jsx('div', { className: 'rd-scrim', onMouseDown: onClose, children:
     jsxs('div', { className: 'rd-focus', onMouseDown: (e) => e.stopPropagation(), children: [
       jsxs('div', { className: 'rd-focus-panel', children: [
         jsxs('div', { className: 'rd-focus-head', children: [
           jsxs('div', { style: { minWidth: 0 }, children: [jsx('div', { className: 'rd-focus-eyebrow', children: `${label(kind, language)} · ${t.status[task.status] || task.status}` }), jsx('div', { className: 'rd-focus-title', children: task.title })] }),
-          jsx('button', { className: 'rd-ghost', onClick: onClose, children: '✕' }),
+          jsx('button', { className: 'rd-ghost', 'aria-label': t.close, onClick: onClose, children: '✕' }),
         ] }),
         jsxs('div', { className: 'rd-focus-body', children: [
-          task.summary ? jsx('p', { style: { margin: 0, color: 'var(--rd-sub)', fontSize: '.9rem', lineHeight: 1.5 }, children: task.summary }) : null,
-          jsx(ArtifactDetails, { task, t }),
-          jsx(Context, { context: task.context, t }),
-          missing.length ? jsxs('div', { style: { fontSize: '.8rem' }, children: [jsx('b', { children: `${t.checklist}: ` }), missing.map((c) => c.item).join('; ')] }) : null,
-          task.entities && task.entities.pr ? jsx('a', { style: { fontSize: '.8rem', textDecoration: 'underline' }, href: task.entities.pr, target: '_blank', rel: 'noreferrer', children: task.entities.pr }) : null,
-          jsxs('div', { children: [jsx('div', { className: 'rd-focus-eyebrow', style: { marginBottom: '7px' }, children: t.proposals }), proposals.length ? proposals.map((p) => jsx(Proposal, { proposal: p, t, onFeedback }, p.id)) : jsx('div', { style: { fontSize: '.8rem', color: 'var(--rd-dim)' }, children: t.nothingPending })] }),
-          task.draft && !proposals.some((p) => p.draft) ? jsxs('div', { style: { background: 'var(--rd-panel)', borderRadius: '8px', padding: '8px', fontSize: '.8rem', whiteSpace: 'pre-wrap' }, children: [jsx('b', { children: `${t.draft}: ` }), task.draft] }) : null,
-          jsxs('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '6px' }, children: [
-            jsx(RadarButton, { size: 'sm', variant: 'outline', onClick: () => act('later'), children: t.later }),
-            jsx(RadarButton, { size: 'sm', variant: 'outline', onClick: () => act('mute'), children: t.mute }),
-            jsx(RadarButton, { size: 'sm', variant: 'outline', onClick: () => act('done'), children: t.done }),
-          ] }),
-          jsx(ReportFrame, { taskId: task.id, t }),
+          task.summary ? jsx('p', { className: 'rd-focus-summary', children: task.summary }) : null,
+          proposals.length && hasContext ? jsx(Context, { context: task.context, t }) : null,
+          proposals.length ? jsxs('section', { children: [jsx('h3', { className: 'rd-focus-section-title', children: t.decisionNeeded }), ...proposals.map((p) => jsx(Proposal, { proposal: p, t, onFeedback }, p.id))] }) : null,
+          hasDetails ? jsxs('div', { children: [
+            jsxs('button', { type: 'button', className: 'rd-disclosure', 'aria-expanded': detailsOpen, onClick: () => setDetailsOpen(!detailsOpen), children: [jsx('span', { className: 'chev', 'aria-hidden': 'true', children: '›' }), detailsOpen ? t.hideDetails : t.focusDetails] }),
+            detailsOpen ? jsxs('div', { className: 'rd-focus-extra', children: [
+              artifact.length ? jsx(ArtifactDetails, { rows: artifact, t }) : null,
+              !proposals.length && hasContext ? jsx(Context, { context: task.context, t }) : null,
+              task.entities && task.entities.pr ? jsx('a', { style: { fontSize: '.8rem', textDecoration: 'underline' }, href: task.entities.pr, target: '_blank', rel: 'noreferrer', children: task.entities.pr }) : null,
+              draft ? jsxs('div', { className: 'rd-report-item', children: [jsx('b', { children: t.draft }), jsx('p', { children: draft })] }) : null,
+              detailError ? jsx('div', { className: 'rd-report-empty', role: 'alert', children: detailError }) : null,
+              jsx(ActivityDetails, { detail: fullDetail, t }),
+            ] }) : null,
+          ] }) : null,
         ] }),
-        jsxs('div', { className: 'rd-compose', children: [
-          jsx('textarea', { placeholder: t.composePlaceholder, value: msg, onChange: (e) => setMsg(e.target.value), onKeyDown: (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') send() } }),
-          jsxs('div', { className: 'row', children: [jsx('span', { className: 'hint', children: t.composeHint }), jsx(RadarButton, { size: 'sm', disabled: sending || !msg.trim(), onClick: send, children: t.send })] }),
+        jsxs('div', { className: 'rd-focus-footer', children: [
+          jsxs('div', { className: 'rd-task-actions', children: [
+            !proposals.length ? jsx(RadarButton, { size: 'sm', variant: 'outline', onClick: () => act('done'), children: t.done }) : null,
+            jsx(RadarButton, { size: 'sm', variant: 'outline', onClick: () => act('later'), children: t.later }),
+            jsx(RadarButton, { size: 'sm', variant: 'ghost', 'aria-expanded': moreOpen, onClick: () => setMoreOpen(!moreOpen), children: `${t.moreActions} ⋯` }),
+          ] }),
+          moreOpen ? jsxs('div', { className: 'rd-more-actions', children: [
+            proposals.length ? jsx(RadarButton, { size: 'sm', variant: 'ghost', onClick: () => act('done'), children: t.done }) : null,
+            jsx(RadarButton, { size: 'sm', variant: 'ghost', onClick: () => act('mute'), children: t.mute }),
+          ] }) : null,
+          jsxs('div', { className: 'rd-compose', children: [
+            !composeOpen ? jsx('button', { type: 'button', className: 'rd-compose-trigger', onClick: openCompose, children: t.messageHermes }) : null,
+            composeOpen ? jsx('textarea', { ref: composeRef, 'aria-label': t.messageHermes, placeholder: t.composePlaceholder, value: msg, onChange: (e) => setMsg(e.target.value), onKeyDown: (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') send() } }) : null,
+            composeOpen ? jsxs('div', { className: 'row', children: [jsx(RadarButton, { size: 'sm', variant: 'ghost', onClick: () => setComposeOpen(false), children: t.rulesCancel }), jsx(RadarButton, { size: 'sm', disabled: sending || !msg.trim(), onClick: send, children: t.send })] }) : null,
+          ] }),
         ] }),
       ] }),
     ] }) })

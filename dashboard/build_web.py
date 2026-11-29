@@ -5,7 +5,7 @@ The desktop panel (desktop/plugin.js, Hermes Desktop `@hermes/plugin-sdk`) is th
 the theme-aware design and all the component logic. The web dashboard uses a different, IIFE-based SDK
 (window.__HERMES_PLUGIN_SDK__). Rather than keep two copies in sync by hand, we reuse the desktop file's body
 (everything between `const BOARD_KEY` and `export default`) verbatim and wrap it with a small adapter that
-maps the desktop SDK surface (jsx/jsxs, useQuery/queryClient, ctx.rest, ScrollArea, Badge,
+maps the desktop SDK surface (jsx/jsxs, useQuery/queryClient, ctx.rest, ScrollArea,
 Button, cn, relativeTime) onto the web SDK. Run after editing desktop/plugin.js:  python dashboard/build_web.py
 """
 from __future__ import annotations
@@ -33,7 +33,6 @@ var Fragment = React.Fragment;
 
 /* UI primitives: use the host DS where present, else a plain fallback styled by Radar CSS */
 var Button = _C.Button || function (p) { var q = Object.assign({ type: "button", className: "rd-ghost" }, p); delete q.variant; delete q.size; return React.createElement("button", q, p.children); };
-var Badge = _C.Badge || function (p) { return React.createElement("span", { className: "rd-chip" }, p.children); };
 function ScrollArea(p) { return React.createElement("div", { className: cn("rd-scroll", p.className), style: { overflow: "auto", WebkitOverflowScrolling: "touch" } }, p.children); }
 function Skeleton(p) { return React.createElement("div", { className: cn(p.className), style: { background: "var(--rd-panel)", borderRadius: "8px", height: "1.2em" } }); }
 

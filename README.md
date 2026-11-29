@@ -68,6 +68,12 @@ Whatever the level, sending email always asks, and paying, booking, deploying an
 <p align="center"><sub>The Tasks tab in Hermes Desktop and the web dashboard, with sample data. Tasks are grouped by status, and what needs your call comes first.</sub></p>
 
 <p align="center">
+  <img src="assets/task-detail.png" alt="Radar task detail with summary, actions, and optional details" width="700">
+</p>
+
+<p align="center"><sub>Task details keep the summary and common actions visible; context, activity, and the message composer open when needed.</sub></p>
+
+<p align="center">
   <img src="assets/rules.png" alt="Radar Attention rules tab with a searchable rule list and a full editor" width="860">
 </p>
 
