@@ -10,12 +10,34 @@ Argument templates are formatted with the call parameters; ``parser`` selects ho
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any, Callable
 
 from . import mcp_parsing as parse
 from .base import MailMessage, MailProvider, ProviderError
 
 _PARSERS = ("gmail_text", "text", "json")
+
+
+def _json_message(item: dict[str, Any], *, message_id: str = "") -> MailMessage:
+    """Accept both flat MCP results and Gmail-style results with nested headers."""
+    headers = item.get("headers") if isinstance(item.get("headers"), dict) else {}
+    date = str(item.get("date") or headers.get("date") or "")
+    epoch = parse.parse_date(date)
+    if epoch is None and str(item.get("internal_date") or "").isdigit():
+        epoch = int(item["internal_date"]) / 1000
+        date = date or datetime.fromtimestamp(epoch, tz=timezone.utc).isoformat()
+    body = str(item.get("body") or item.get("text") or "")
+    snippet = str(item.get("snippet") or " ".join(body.split())[:500])
+    return MailMessage(
+        id=str(message_id or item.get("id") or ""),
+        thread_id=str(item.get("threadId") or item.get("thread_id") or ""),
+        subject=str(item.get("subject") or headers.get("subject") or ""),
+        sender=str(item.get("from") or item.get("sender") or headers.get("from") or ""),
+        to=str(item.get("to") or headers.get("to") or ""),
+        date=date, epoch=epoch, body=body[:20000], snippet=snippet[:500],
+        labels=[str(label) for label in (item.get("labelIds") or item.get("label_ids") or []) if isinstance(label, str)],
+    )
 
 
 class GenericMcpMailProvider(MailProvider):
@@ -41,7 +63,7 @@ class GenericMcpMailProvider(MailProvider):
                     value = template.format(**params)
                 except (KeyError, IndexError):
                     value = template
-                if value.isdigit():
+                if template in ("{max_results}", "{limit}") and value.isdigit():
                     value = int(value)
             args[key] = value
         parser = spec.get("parser") or "gmail_text"
@@ -57,13 +79,16 @@ class GenericMcpMailProvider(MailProvider):
         raw, parser = self._invoke("search", query=query, max_results=max_results)
         if parser == "json":
             inner = parse.unwrap(raw)
+            if isinstance(inner, dict) and inner.get("connection_required"):
+                raise ProviderError(f"{self.server}: mail connection required")
             items = inner if isinstance(inner, list) else (inner.get("messages") if isinstance(inner, dict) else []) or []
-            return [
-                MailMessage(id=str(item.get("id") or ""), subject=str(item.get("subject") or ""),
-                            sender=str(item.get("from") or item.get("sender") or ""), date=str(item.get("date") or ""),
-                            epoch=parse.parse_date(str(item.get("date") or "")))
-                for item in items if isinstance(item, dict) and item.get("id")
-            ]
+            messages = [_json_message(item) for item in items if isinstance(item, dict) and item.get("id")]
+            # Some Gmail MCP servers list only IDs. Read those before triage so sender and
+            # subject filters, owner-sent detection, and the time cursor see real metadata.
+            for index, message in enumerate(messages):
+                if not (message.subject and message.sender and message.epoch):
+                    messages[index] = self.read(message.id)
+            return messages
         text = parse.content_texts(raw)
         return [
             MailMessage(id=item["id"], subject=item["subject"], sender=item["from"], date=item["date"], epoch=item["epoch"])
@@ -75,10 +100,9 @@ class GenericMcpMailProvider(MailProvider):
         if parser == "json":
             inner = parse.unwrap(raw)
             item = inner if isinstance(inner, dict) else {}
-            body = str(item.get("body") or item.get("text") or "")
-            return MailMessage(id=message_id, thread_id=str(item.get("threadId") or item.get("thread_id") or ""),
-                               subject=str(item.get("subject") or ""), sender=str(item.get("from") or ""),
-                               date=str(item.get("date") or ""), body=body[:20000], snippet=body[:500])
+            if item.get("connection_required"):
+                raise ProviderError(f"{self.server}: mail connection required")
+            return _json_message(item, message_id=message_id)
         detail = parse.parse_read_text(parse.content_texts(raw))
         if not detail:
             raise ProviderError(f"unreadable message {message_id}")

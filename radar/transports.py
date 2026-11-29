@@ -211,7 +211,11 @@ def adapter_text(payload: dict[str, Any]) -> str:
         raise ValueError("notification text is required")
     body = to_markdown(text) if payload.get("parse_mode") else text
     choices = choices_line(payload.get("buttons"))
-    return f"{body}\n\n{choices}" if choices else body
+    body = f"{body}\n\n{choices}" if choices else body
+    code = payload.get("reply_code")
+    if isinstance(code, str) and re.fullmatch(r"R[0-9a-f]{12}", code):
+        body = f"{body}\n\nReply {code} <answer>"
+    return body
 
 
 def _address(destination: dict[str, Any], payload: dict[str, Any]) -> tuple[str, dict[str, Any] | None]:

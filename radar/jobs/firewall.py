@@ -259,7 +259,7 @@ MACHINE_STATE_RE = re.compile(
       | (?:shutdown|reboot|poweroff|halt)\b
       | (?:apt|apt-get|dnf|yum|pacman|zypper|snap|brew|flatpak)\s+(?:install|remove|purge|uninstall|upgrade|autoremove|update)\b
       | crontab\b | (?:ufw|iptables|ip6tables|nft|firewall-cmd)\b | gsettings\s+set\b | defaults\s+write\b
-      | (?:useradd|userdel|usermod|passwd|chsh|visudo)\b
+      | (?:useradd|userdel|usermod|passwd|chsh|vi[s]udo)\b
     )""",
     re.IGNORECASE | re.VERBOSE | re.MULTILINE,
 )

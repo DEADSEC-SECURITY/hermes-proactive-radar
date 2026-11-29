@@ -110,12 +110,28 @@ How you answer depends on the platform:
 |---|---|---|
 | Telegram | Rich text with buttons, and the task's report as a file | A button, or a written reply to the message |
 | Any other gateway platform | The same words as markdown, with the answers on offer named on a line under the message (`↩ Go ahead · Dismiss · Remind me tomorrow`) | A written reply to the message, in your own words |
+| SMS | The notice includes a reference such as `R7a42d8e906bf` | Text `R7a42d8e906bf yes` (or another answer shown in the notice) from the verified owner number |
 
-A written reply is matched to its notice by the message it quotes, so answering needs a platform with replies or threads; on one without them (SMS, IRC) the notices still arrive, and you answer from the Desktop panel or by asking the agent. Native buttons outside Telegram and a Hermes Bot Chat as the destination are not supported yet. To move to another platform, change `destination.platform`, the chat and the user id (or run `setup` again) and send `/radar verify` from the new chat.
+A written reply is normally matched to its notice by the message it quotes. SMS does not carry that quote, so Radar puts a unique reference in each actionable SMS. Include the reference in your answer; a bare "yes" is left to the chat agent because it cannot be matched safely when several notices are open. On other platforms without replies or threads, answer from the Desktop panel or ask the agent. Native buttons outside Telegram and a Hermes Bot Chat as the destination are not supported yet. To move to another platform, change `destination.platform`, the chat and the user id (or run `setup` again) and send `/radar verify` from the new chat.
 
 ## 3. Gmail: polling or push
 
 By default each account is synchronised by **polling**: a `search_emails` search every `interval_seconds` (300 s), without a model, with a cursor by date. It is enough for most and needs nothing outside Hermes.
+
+For an MCP server whose search returns message IDs and whose read returns JSON with a nested `headers` object, choose `provider: generic_mcp` and map both operations. For example, a server that requires a string account ID can use:
+
+```yaml
+- id: personal-mail
+  kind: gmail
+  provider: generic_mcp
+  server: personal-gmail
+  address: me@example.org
+  mapping:
+    search: {tool: gmail_search, args: {account: "123", query: "{query}", limit: "{max_results}"}, parser: json}
+    read: {tool: gmail_get, args: {account: "123", message_id: "{message_id}"}, parser: json}
+```
+
+The adapter reads an ID-only result before triage and keeps the account ID a string. A generic mapping is read-only: Radar can recommend reply text, but it cannot create or send a draft through this provider.
 
 **Push** (Gmail Pub/Sub) is optional and enabled per account: it delivers in seconds and allows raising `interval_seconds` (polling stays as a safety net if the watch expires or a notification is lost). It requires a public HTTPS endpoint (tunnel) and a GCP project:
 
