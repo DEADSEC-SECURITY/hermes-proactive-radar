@@ -887,7 +887,7 @@ def apply(
             elif item_batch == "silent" and operation == "check" and item.get("severity") in ("warning", "high") and not in_panel:
                 item_batch = "digest"  # a question the owner must answer (a hotel night short of the flight, 2026-11-07) is never silent
             elif (item_batch == "silent" and question and task.get("status") == "needs_user" and not in_panel
-                  and any(signal.get("kind") == "job_result" for signal in signals)
+                  and trigger == "job_result"
                   and not task_session_active(store, task, now_dt, config)):
                 # A read job has finished and asked the owner for a decision. There is no
                 # further automatic step to wake the owner, so put that question in SMS.

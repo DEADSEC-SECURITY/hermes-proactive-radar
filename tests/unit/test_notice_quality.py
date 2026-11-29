@@ -67,8 +67,18 @@ def test_a_read_result_question_needing_the_owner_reaches_the_sms_digest(store):
     cfg = config()
     _task(store, chat=False)
     plan = _plan(notify={"disposition": "silent", "urgency": "today", "importance": "normal", "reason": "wait for owner"})
-    signal = {"id": "job-result-test", "kind": "job_result", "title": "Read complete", "snippet": "Needs owner input", "meta": {}}
-    act.apply(store, cfg, signals=[signal], extract={}, plan=plan, now_dt=NOW, preferences=[],
+    act.apply(store, cfg, signals=[], extract={}, plan=plan, now_dt=NOW, preferences=[],
+              existing_task=store.get_task("t"), trigger="job_result")
+    assert _batches(store) == {ASK["title"]: "digest"}
+
+
+def test_a_read_result_promotes_an_existing_silent_email_question(store):
+    cfg = config()
+    _task(store, chat=False)
+    plan = _plan(notify={"disposition": "silent", "urgency": "today", "importance": "normal", "reason": "wait for owner"})
+    _apply(store, cfg, plan)
+    assert _batches(store) == {ASK["title"]: "silent"}
+    act.apply(store, cfg, signals=[], extract={}, plan=plan, now_dt=NOW + timedelta(minutes=1), preferences=[],
               existing_task=store.get_task("t"), trigger="job_result")
     assert _batches(store) == {ASK["title"]: "digest"}
 
