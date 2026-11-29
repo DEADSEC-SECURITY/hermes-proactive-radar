@@ -125,24 +125,20 @@ const TEXT = {
   },
 }
 const STATUS_ORDER = ['needs_user', 'in_progress', 'open', 'waiting', 'snoozed']
-/* Semantic accents per layout; the underlying surfaces come from Hermes's theme. */
-const TINT = { 'boarding-pass': 'var(--rd-navy)', receipt: 'var(--rd-olive)', ticket: 'var(--rd-slate)', calendar: 'var(--rd-sky)', tag: 'var(--rd-brick)', dial: 'var(--rd-sky)', note: 'var(--rd-dim)' }
-
 const STYLE = `
 .rd-root{
   --rd-desk:var(--background-base,var(--dt-background,#101010));
   --rd-ink:var(--midground-base,var(--dt-foreground,#eeeeee));
-  --rd-paper:color-mix(in srgb,var(--rd-ink) 5%,var(--rd-desk));
-  --rd-panel:color-mix(in srgb,var(--rd-ink) 3%,var(--rd-desk));
+  --rd-paper:var(--rd-desk);
+  --rd-panel:var(--rd-desk);
   --rd-sub:color-mix(in srgb,var(--rd-ink) 82%,var(--rd-desk));
   --rd-dim:color-mix(in srgb,var(--rd-ink) 64%,var(--rd-desk));
   --rd-faint:color-mix(in srgb,var(--rd-ink) 52%,var(--rd-desk));
   --rd-line:color-mix(in srgb,var(--rd-ink) 17%,transparent);
   --rd-hair:color-mix(in srgb,var(--rd-ink) 10%,transparent);
   --rd-accent:var(--dt-ring,var(--color-ring,var(--rd-ink)));
-  --rd-navy:var(--rd-ink); --rd-slate:var(--rd-sub);
   --rd-brick:var(--color-destructive,#e66b6b); --rd-amber:var(--color-warning,#ffbd38);
-  --rd-olive:var(--color-success,#4ade80); --rd-sky:var(--series-output-token,#65c9bc);
+  --rd-olive:var(--color-success,#4ade80);
   --rd-ui:var(--theme-font-sans,var(--dt-font-sans,system-ui,sans-serif));
   --rd-mono:var(--theme-font-mono,var(--dt-font-mono,ui-monospace,monospace));
   --rd-radius:var(--theme-radius,8px);
@@ -151,19 +147,20 @@ const STYLE = `
   color:var(--rd-ink);background:transparent;font-family:var(--rd-ui);
 }
 .rd-root *{box-sizing:border-box}
-.rd-head{display:flex;align-items:center;gap:16px;justify-content:space-between;padding:0 24px;background:transparent;border-bottom:1px solid var(--rd-line)}
-.rd-tabs{display:flex;align-items:stretch;gap:24px;min-width:0;overflow-x:auto}
-.rd-tab{display:flex;align-items:center;gap:8px;white-space:nowrap;font:inherit;font-size:.85rem;font-weight:600;color:var(--rd-dim);background:transparent;border:0;border-bottom:2px solid transparent;padding:16px 2px 13px;cursor:pointer}
-.rd-tab:hover{color:var(--rd-ink)}
-.rd-tab[aria-selected="true"]{color:var(--rd-ink);border-bottom-color:var(--rd-ink)}
-.rd-tab span{font-family:var(--rd-mono);font-size:.68rem;color:var(--rd-dim);border:1px solid var(--rd-line);border-radius:var(--rd-radius);min-width:20px;padding:1px 4px;text-align:center}
+.rd-head{display:flex;align-items:center;gap:16px;justify-content:space-between;padding:20px 0;background:transparent;border-bottom:1px solid var(--rd-line)}
+.rd-tabs{display:flex;align-items:stretch;gap:0;min-width:0;max-width:100%;overflow-x:auto;border:1px solid var(--rd-line)}
+.rd-tab{display:flex;align-items:center;gap:8px;white-space:nowrap;font-family:var(--rd-mono);font-size:.75rem;font-weight:500;letter-spacing:.02em;color:var(--rd-dim);background:transparent;border:0;border-right:1px solid var(--rd-line);padding:8px 12px;min-height:34px;cursor:pointer}
+.rd-tab:last-child{border-right:0}
+.rd-tab:hover{color:var(--rd-ink);background:color-mix(in srgb,var(--rd-ink) 6%,var(--rd-desk))}
+.rd-tab[aria-selected="true"],.rd-tab[aria-selected="true"]:hover{color:var(--rd-desk);background:var(--rd-ink)}
+.rd-tab span{font-family:var(--rd-mono);font-size:.65rem;color:inherit;opacity:.8}
 .rd-actions{display:flex;gap:7px}
 .rd-ghost{font-family:var(--rd-ui);font-weight:600;font-size:.78rem;color:var(--rd-ink);border:1px solid var(--rd-line);background:transparent;padding:7px 12px;border-radius:var(--rd-radius);cursor:pointer}
 .rd-ghost:hover{background:var(--rd-paper);border-color:var(--rd-dim)}
 .rd-ghost.on{background:var(--rd-ink);color:var(--rd-desk);border-color:var(--rd-ink)}
 .rd-root button:focus-visible,.rd-root input:focus-visible,.rd-root select:focus-visible,.rd-root textarea:focus-visible{outline:2px solid var(--rd-accent);outline-offset:2px}
 
-.rd-board{padding:24px;max-width:1100px;margin:0 auto;width:100%}
+.rd-board{padding:24px 0;width:100%}
 .rd-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--rd-line);border-radius:var(--rd-radius);background:var(--rd-paper);overflow:hidden}
 .rd-summary-item{display:flex;align-items:baseline;gap:10px;padding:14px 18px;border-right:1px solid var(--rd-line)}
 .rd-summary-item:last-child{border-right:0}
@@ -178,7 +175,7 @@ const STYLE = `
 
 .rd-bento{position:relative;user-select:none}
 .rd-md{grid-column:1}
-@media (max-width:620px){.rd-board{padding:16px}.rd-summary-item{display:block;padding:12px}.rd-summary-item span{display:block;margin-top:5px}}
+@media (max-width:620px){.rd-board{padding:16px 0}.rd-summary-item{display:block;padding:12px}.rd-summary-item span{display:block;margin-top:5px}}
 .rd-obj[data-checked="true"]{box-shadow:inset 0 0 0 2px var(--rd-accent),var(--rd-sh);background:color-mix(in srgb,var(--rd-accent) 6%,var(--rd-paper))}
 .rd-obj.rd-leaving{animation:rd-leave .24s ease forwards;pointer-events:none}
 @keyframes rd-leave{to{opacity:0;transform:translateX(26px) scale(.97)}}
@@ -193,10 +190,10 @@ const STYLE = `
 .rd-obj:hover{background:color-mix(in srgb,var(--rd-ink) 8%,var(--rd-desk));border-color:var(--rd-dim)}
 .rd-obj[data-sel="true"]{box-shadow:0 0 0 2px var(--rd-ink) inset,var(--rd-sh)}
 .rd-task-card{display:flex;align-items:flex-start;gap:14px;padding:18px}
-.rd-task-icon{width:34px;height:34px;flex:none;display:grid;place-items:center;border:1px solid var(--rd-line);border-radius:var(--rd-radius);background:var(--rd-panel);color:var(--tc,var(--rd-sub));font-size:.95rem}
+.rd-task-icon{width:20px;height:20px;flex:none;display:grid;place-items:center;color:var(--rd-dim)}
+.rd-task-icon svg{width:16px;height:16px}
 .rd-task-body{display:flex;flex:1;flex-direction:column;gap:5px;min-width:0}
 .rd-task-eyebrow{display:flex;align-items:center;gap:8px;font-size:.65rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--rd-dim)}
-.rd-task-eyebrow .rd-sig{margin-left:0}
 .rd-task-title{font-size:.96rem;font-weight:650;line-height:1.35}
 .rd-task-summary{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;color:var(--rd-sub);font-size:.82rem;line-height:1.45}
 .rd-task-facts{display:flex;flex-wrap:wrap;gap:5px 12px;color:var(--rd-dim);font-family:var(--rd-mono);font-size:.69rem;margin-top:5px}
@@ -204,72 +201,6 @@ const STYLE = `
 .rd-task-open{flex:none;align-self:center;color:var(--rd-dim);font-size:.72rem;font-weight:600;white-space:nowrap}
 .rd-task-card:hover .rd-task-open{color:var(--rd-ink)}
 @media (max-width:620px){.rd-task-card{gap:11px;padding:14px}.rd-task-open,.rd-stackmore{display:none}}
-.rd-pad{padding:13px 14px;display:flex;flex-direction:column;gap:8px}
-.rd-tl{display:flex;align-items:center;gap:8px;min-width:0}
-.rd-glyph{width:27px;height:27px;border-radius:calc(var(--rd-radius) - 2px);flex:none;display:grid;place-items:center;font-size:13px;background:color-mix(in srgb,var(--tc,var(--rd-dim)) 13%,var(--rd-paper));color:var(--tc,var(--rd-ink));border:1px solid color-mix(in srgb,var(--tc,var(--rd-dim)) 22%,var(--rd-line))}
-.rd-ko{font-family:var(--rd-ui);font-weight:700;font-size:.62rem;letter-spacing:.15em;text-transform:uppercase;color:var(--tc,var(--rd-dim));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.rd-ttl{font-weight:650;font-size:1rem;line-height:1.26;letter-spacing:-.01em}
-.rd-sum{color:var(--rd-sub);font-size:.85rem;line-height:1.45;min-width:0}
-.rd-facts{display:flex;flex-wrap:wrap;gap:6px}
-.rd-f{font-family:var(--rd-mono);font-size:.71rem;color:var(--rd-ink);background:var(--rd-panel);border:1px solid var(--rd-line);border-radius:6px;padding:2px 7px;white-space:nowrap}
-.rd-f s{color:var(--rd-dim);text-decoration:none}
-.rd-sig{margin-left:auto;display:flex;align-items:flex-end;gap:2.5px;height:13px;flex:none}
-.rd-sig i{width:3px;border-radius:1px;background:var(--rd-line)}
-.rd-sig i:nth-child(1){height:5px}.rd-sig i:nth-child(2){height:8px}.rd-sig i:nth-child(3){height:10px}.rd-sig i:nth-child(4){height:13px}
-.rd-sig i.on{background:var(--tc,var(--rd-dim))}
-
-/* caution / tag */
-.rd-tag{--tc:var(--rd-brick)}
-.rd-haz{height:3px;background:var(--rd-amber);opacity:.8}
-.rd-band{display:flex;align-items:center;gap:8px;padding:8px 14px;background:color-mix(in srgb,var(--rd-brick) 7%,var(--rd-paper));border-bottom:1px solid var(--rd-line)}
-.rd-sev{font-family:var(--rd-ui);font-weight:800;letter-spacing:.11em;text-transform:uppercase;font-size:.64rem;color:var(--rd-brick)}
-
-/* boarding pass */
-.rd-pass{--tc:var(--rd-navy);display:grid;grid-template-columns:1fr 92px}
-.rd-pm{padding:13px 15px;display:flex;flex-direction:column;gap:9px;border-right:1px dashed var(--rd-line);position:relative}
-.rd-pm::before,.rd-pm::after{content:"";position:absolute;right:-6px;width:11px;height:11px;border-radius:50%;background:var(--rd-desk);border:1px solid var(--rd-line)}
-.rd-pm::before{top:-6px}.rd-pm::after{bottom:-6px}
-.rd-air{font-family:var(--rd-ui);font-weight:700;letter-spacing:.18em;text-transform:uppercase;font-size:.56rem;color:var(--rd-navy)}
-.rd-route{font-family:var(--rd-ui);font-weight:900;font-size:1.7rem;line-height:1;letter-spacing:-.01em;color:var(--rd-navy);display:flex;flex-wrap:wrap;align-items:baseline;gap:9px}
-.rd-route .ar{font-size:.9rem;color:var(--rd-dim)}
-.rd-pg{display:flex;gap:16px;flex-wrap:wrap}
-.rd-pg .k{display:block;font-family:var(--rd-ui);font-size:.54rem;letter-spacing:.09em;text-transform:uppercase;color:var(--rd-dim)}
-.rd-pg b{font-family:var(--rd-mono);font-weight:600;font-size:.8rem}
-.rd-stub{background:var(--rd-panel);color:var(--rd-ink);padding:12px 9px;display:flex;flex-direction:column;justify-content:space-between;text-align:center;gap:8px}
-.rd-stub .k{font-size:.48rem;letter-spacing:.13em;text-transform:uppercase;opacity:.72}
-.rd-stub .v{font-family:var(--rd-ui);font-weight:900;font-size:.98rem}
-.rd-bar{height:22px;background:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 3px,currentColor 3px 4px,transparent 4px 7px);opacity:.8;border-radius:1px}
-
-/* ticket */
-.rd-ticket{--tc:var(--rd-slate);display:flex}
-.rd-spine{background:var(--rd-panel);color:var(--rd-sub);border-right:1px solid var(--rd-line);writing-mode:vertical-rl;text-orientation:mixed;font-family:var(--rd-ui);font-weight:800;letter-spacing:.18em;font-size:.56rem;padding:8px 5px;display:flex;align-items:center;justify-content:center}
-.rd-prn{font-family:var(--rd-mono);font-weight:600;color:var(--rd-slate);font-size:.78rem;overflow-wrap:anywhere}
-
-/* receipt */
-.rd-rp{padding:12px 14px 15px;display:flex;flex-direction:column;gap:4px;position:relative;font-family:var(--rd-mono)}
-.rd-rp::after{content:"";position:absolute;left:0;right:0;bottom:0;height:5px;background:repeating-linear-gradient(135deg,var(--rd-paper) 0 6px,transparent 6px 12px);filter:drop-shadow(0 1px 0 var(--rd-line))}
-.rd-store{font-family:var(--rd-ui);font-weight:700;letter-spacing:.13em;font-size:.7rem;text-align:center;padding-bottom:5px;border-bottom:1px dashed var(--rd-line)}
-.rd-li{display:flex;justify-content:space-between;gap:10px;font-size:.72rem;color:var(--rd-sub)}
-.rd-li.t{border-top:1px dashed var(--rd-line);padding-top:4px;margin-top:2px;color:var(--rd-ink);font-weight:700}
-.rd-rst{text-align:center;font-size:.6rem;color:var(--rd-dim);margin-top:3px}
-
-/* calendar leaf */
-.rd-cal{--tc:var(--rd-sky);display:flex}
-.rd-leaf{flex:none;min-width:62px;padding:11px 9px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-right:1px solid var(--rd-line);background:color-mix(in srgb,var(--rd-sky) 8%,var(--rd-paper));position:relative}
-.rd-leaf .mo{font-family:var(--rd-ui);font-weight:700;font-size:.56rem;letter-spacing:.1em;text-transform:uppercase;color:var(--rd-sky)}
-.rd-leaf .dy{font-family:var(--rd-ui);font-weight:900;font-size:1.5rem;line-height:1}
-.rd-leaf .wd{font-size:.58rem;color:var(--rd-dim)}
-
-/* dial */
-.rd-gauge{--p:60;width:58px;height:58px;flex:none;border-radius:50%;display:grid;place-items:center;position:relative;background:conic-gradient(var(--rd-sky) calc(var(--p)*1%),var(--rd-line) 0)}
-.rd-gauge::after{content:"";position:absolute;inset:8px;border-radius:50%;background:var(--rd-paper)}
-.rd-gauge b{position:relative;font-family:var(--rd-ui);font-weight:900;font-size:.98rem}
-
-/* note */
-.rd-nstripe{position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--rd-brick);opacity:.5}
-.rd-npad{padding-left:16px}
-.rd-hl{font-family:var(--rd-ui);font-weight:800;font-size:1.1rem;letter-spacing:-.01em}
-
 .rd-chip{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;padding:1px 7px;border-radius:999px;border:1px solid var(--rd-line);font-size:.66rem;color:var(--rd-dim);font-family:var(--rd-ui);font-weight:600}
 .rd-chip[data-live="true"]::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--rd-olive);animation:rd-pulse 1.6s ease-in-out infinite}
 
@@ -294,8 +225,8 @@ const STYLE = `
 .rd-rulebtn .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 .rd-rulebtn .ef{font-size:.66rem;color:var(--rd-dim);font-family:var(--rd-ui);font-weight:600;flex:none;white-space:nowrap}
 .rd-rulebtn .ca{color:var(--rd-faint);flex:none;font-size:.82rem}
-.rd-sug{border:1px solid color-mix(in srgb,var(--rd-amber) 45%,var(--rd-line));background:color-mix(in srgb,var(--rd-amber) 8%,var(--rd-paper));border-radius:var(--rd-radius);padding:12px 13px}
-.rd-sug .k{font-family:var(--rd-ui);font-weight:800;font-size:.6rem;letter-spacing:.13em;text-transform:uppercase;color:var(--rd-amber)}
+.rd-sug{border:1px solid var(--rd-line);background:var(--rd-paper);border-radius:var(--rd-radius);padding:12px 13px}
+.rd-sug .k{font-family:var(--rd-ui);font-weight:800;font-size:.6rem;letter-spacing:.13em;text-transform:uppercase;color:var(--rd-dim)}
 .rd-sug p{margin:7px 0 10px;font-size:.84rem;line-height:1.44}
 .rd-input{font:inherit;font-size:.82rem;border:1px solid var(--rd-line);background:var(--rd-desk);border-radius:var(--rd-radius);padding:8px 10px;color:var(--rd-ink);min-width:0}
 .rd-input::placeholder,.rd-compose textarea::placeholder{color:var(--rd-dim)}
@@ -306,7 +237,7 @@ const STYLE = `
 .rd-root .rd-action:hover{filter:brightness(.9)}
 .rd-root .rd-action[data-rd-variant="outline"]:hover,.rd-root .rd-action[data-rd-variant="ghost"]:hover{background:var(--rd-panel);filter:none}
 .rd-root .rd-action:disabled{opacity:.5;cursor:not-allowed}
-.rd-rules-page{max-width:1320px;margin:0 auto;padding:24px;width:100%}
+.rd-rules-page{padding:24px 0;width:100%}
 .rd-rules-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,410px);gap:24px;align-items:start}
 .rd-rules-list{min-width:0}
 .rd-rules-lead{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:2px 0 16px}
@@ -318,8 +249,7 @@ const STYLE = `
 .rd-rule-instruction{font-size:.92rem;font-weight:650;line-height:1.4;overflow-wrap:anywhere}
 .rd-rule-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:10px;color:var(--rd-dim);font-size:.69rem}
 .rd-rule-meta span{display:inline-flex;max-width:100%;align-items:center;padding:3px 7px;border:1px solid var(--rd-line);border-radius:var(--rd-radius);overflow-wrap:anywhere}
-.rd-rule-meta .rd-rule-effect{color:var(--rd-ink);border-color:color-mix(in srgb,var(--rule-color) 40%,var(--rd-line))}
-.rd-rule-effect::before{content:"";width:6px;height:6px;border-radius:2px;background:var(--rule-color);margin-right:6px;flex:none}
+.rd-rule-meta .rd-rule-effect{color:var(--rd-ink)}
 .rd-rule-actions{display:flex;gap:5px;align-items:center;flex:none}
 .rd-rules-empty{padding:35px 20px;border:1px dashed var(--rd-line);border-radius:var(--rd-radius);color:var(--rd-dim);font-size:.84rem;text-align:center}
 .rd-rule-editor{position:sticky;top:18px;display:flex;flex-direction:column;gap:16px;min-width:0;background:var(--rd-paper);border:1px solid var(--rd-line);border-radius:var(--rd-radius);padding:20px}
@@ -349,23 +279,29 @@ const STYLE = `
 .rd-form-error{border-left:2px solid var(--rd-brick);padding:6px 10px;background:color-mix(in srgb,var(--rd-brick) 8%,var(--rd-paper));color:var(--rd-brick);font-size:.78rem}
 .rd-rules-supplement{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:24px}
 @media (max-width:1050px){.rd-rules-layout{grid-template-columns:1fr}.rd-rule-editor{position:static}}
-@media (max-width:620px){.rd-rules-page{padding:16px}.rd-rule-row{display:block}.rd-rule-actions{margin-top:12px}.rd-rules-lead{align-items:flex-start}.rd-effect-grid{grid-template-columns:1fr 1fr}}
+@media (max-width:620px){.rd-rules-page{padding:16px 0}.rd-rule-row{display:block}.rd-rule-actions{margin-top:12px}.rd-rules-lead{align-items:flex-start}.rd-effect-grid{grid-template-columns:1fr 1fr}}
 .rd-empty{padding:52px 16px;text-align:center}
 .rd-empty .t{font-weight:650;font-size:1rem}
 .rd-empty .h{font-size:.84rem;color:var(--rd-dim);margin-top:4px}
 .rd-banner{margin:10px 20px -4px;border:1px solid var(--rd-line);border-left:3px solid var(--rd-accent);border-radius:var(--rd-radius);background:var(--rd-paper);padding:9px 12px;font-size:.82rem}
 .rd-banner.err{border-left-color:var(--rd-brick);color:var(--rd-brick)}
 
-/* focus modal — the card lifts and centres, the rest dims, a panel appears beside it */
+/* task detail panel */
 .rd-scrim{position:fixed;inset:0;z-index:80;background:color-mix(in srgb,var(--rd-desk) 78%,transparent);display:flex;align-items:center;justify-content:center;padding:24px;animation:rd-fade .16s ease}
-.rd-focus{display:flex;gap:18px;width:100%;max-width:920px;max-height:88%;animation:rd-pop .2s cubic-bezier(.2,.8,.3,1)}
-.rd-focus-card{flex:0 0 330px;max-width:330px;align-self:center;min-width:0}
-.rd-focus-card .rd-obj{cursor:default;box-shadow:var(--rd-shb)}
+.rd-focus{display:flex;width:100%;max-width:760px;max-height:88%;animation:rd-pop .2s cubic-bezier(.2,.8,.3,1)}
 .rd-focus-panel{flex:1 1 auto;min-width:0;background:var(--rd-paper);border:1px solid var(--rd-line);border-radius:var(--rd-radius);box-shadow:var(--rd-shb);display:flex;flex-direction:column;max-height:88vh;overflow:hidden}
 .rd-focus-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:15px 16px 11px;border-bottom:1px solid var(--rd-line)}
 .rd-focus-eyebrow{font-family:var(--rd-ui);font-weight:700;font-size:.63rem;letter-spacing:.14em;text-transform:uppercase;color:var(--rd-dim)}
 .rd-focus-title{font-size:1.1rem;font-weight:700;line-height:1.22;margin-top:3px}
 .rd-focus-body{padding:14px 16px;overflow:auto;display:flex;flex-direction:column;gap:12px;min-height:0;flex:1}
+.rd-artifact{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;border:1px solid var(--rd-line);padding:12px}
+.rd-artifact-item{min-width:0;display:flex;flex-direction:column;gap:3px;overflow-wrap:anywhere}
+.rd-artifact-item .k{font-family:var(--rd-mono);font-size:.68rem;color:var(--rd-dim);text-transform:uppercase}
+.rd-artifact-item .v{font-size:.82rem}
+.rd-context,.rd-proposal{border:1px solid var(--rd-line);padding:10px}
+.rd-proposal{margin-bottom:8px;font-size:.875rem}
+.rd-proposal-detail{margin-top:6px;border:1px solid var(--rd-line);padding:8px;font-size:.75rem;white-space:pre-wrap}
+.rd-report{margin-top:8px;height:480px;overflow:hidden;border:1px solid var(--rd-line)}
 .rd-compose{border-top:1px solid var(--rd-line);padding:11px 14px;display:flex;flex-direction:column;gap:8px;background:var(--rd-panel)}
 .rd-compose textarea{font:inherit;font-size:.86rem;border:1px solid var(--rd-line);border-radius:var(--rd-radius);padding:9px 11px;resize:vertical;min-height:52px;background:var(--rd-desk);color:var(--rd-ink)}
 .rd-compose .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -384,8 +320,8 @@ const STYLE = `
 @keyframes rd-fade{from{opacity:0}to{opacity:1}}
 @keyframes rd-pop{from{opacity:0;transform:scale(.97) translateY(6px)}to{opacity:1;transform:none}}
 @keyframes rd-pulse{0%,100%{opacity:.4}50%{opacity:1}}
-@media (max-width:760px){.rd-focus{flex-direction:column;overflow:auto}.rd-focus-card{flex:none;max-width:100%;align-self:stretch}.rd-focus-panel{max-height:none}}
-@media (max-width:520px){.rd-head{padding:0 16px}.rd-scrim{padding:10px}.rd-focus{gap:10px}.rd-focus-card{display:none}.rd-focus-panel{max-height:calc(100dvh - 20px)}.rd-batchbar{left:0;transform:none}}
+@media (max-width:760px){.rd-focus{flex-direction:column;overflow:auto}.rd-focus-panel{max-height:none}}
+@media (max-width:520px){.rd-head{padding:16px 0;gap:8px}.rd-tab{padding:8px}.rd-scrim{padding:10px}.rd-focus{gap:10px}.rd-focus-panel{max-height:calc(100dvh - 20px)}.rd-batchbar{left:0;transform:none}}
 @media (prefers-reduced-motion:reduce){.rd-obj,.rd-scrim,.rd-focus{transition:none;animation:none}.rd-chip[data-live="true"]::before{animation:none}}
 `
 
@@ -408,7 +344,6 @@ function kindOf(board, task) {
 }
 function label(kind, language) { return (kind.label && (kind.label[language] || kind.label.es || kind.label.en)) || '' }
 function layoutOf(task, kind) { return (task.artifact && task.artifact.layout) || kind.layout || 'note' }
-function tintOf(task, kind) { return TINT[layoutOf(task, kind)] || 'var(--rd-dim)' }
 
 /* priority: urgency of open decisions + whether it is the owner's call + due proximity + work in flight */
 function scoreOf(task) {
@@ -425,138 +360,30 @@ function scoreOf(task) {
   if (task.jobs_running) s += 1
   return s
 }
-function bars(s) { return Math.max(1, Math.min(4, Math.round(s / 2))) }
-function Sig({ n }) { return jsx('span', { className: 'rd-sig', children: [0, 1, 2, 3].map((i) => jsx('i', { className: i < n ? 'on' : '' }, i)) }) }
-
-function chips(task, t) {
-  const pending = (task.proposals || []).filter((p) => p.status === 'pending' || p.status === 'sent').length
-  const out = []
-  if (task.jobs_running) out.push(jsx('span', { className: 'rd-chip', 'data-live': 'true', children: t.jobRunning }, 'j'))
-  if (task.draft) out.push(jsx('span', { className: 'rd-chip', children: t.draftReady }, 'd'))
-  if (pending) out.push(jsx('span', { className: 'rd-chip', children: `${pending} ${pending === 1 ? t.proposal : t.proposals.toLowerCase()}` }, 'p'))
-  return out
+const TASK_ICON_PATHS = {
+  'boarding-pass': ['M3 16l18-9-7 13-3-6-5-1z'],
+  receipt: ['M6 3h12v18l-3-2-3 2-3-2-3 2z', 'M9 8h6', 'M9 12h6'],
+  ticket: ['M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z', 'M12 6v12'],
+  calendar: ['M4 5h16v15H4z', 'M8 3v4', 'M16 3v4', 'M4 10h16'],
+  tag: ['M3 4h9l9 9-8 8-10-10z', 'M7 8h.01'],
+  dial: ['M12 3a9 9 0 1 0 9 9', 'M12 12l5-5'],
+  note: ['M6 3h9l3 3v15H6z', 'M9 11h6', 'M9 15h6'],
 }
-
-function tagline(task, kind, t, language, score, extra) {
-  return jsxs('div', { className: 'rd-tl', children: [
-    jsx('span', { className: 'rd-glyph', children: kind.icon }),
-    jsx('span', { className: 'rd-ko', children: extra || label(kind, language) }),
-    jsx(Sig, { n: bars(score) }),
-  ] })
+function TaskIcon({ task, kind }) {
+  return jsx('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', children:
+    (TASK_ICON_PATHS[layoutOf(task, kind)] || TASK_ICON_PATHS.note).map((d, i) => jsx('path', { d }, i)) })
 }
-
-function BoardingPass({ task, kind, t, language, score }) {
-  const a = task.artifact || {}
-  const to = a.to && a.to !== a.from ? a.to : ''
-  return jsxs('div', { className: 'rd-pass', children: [
-    jsxs('div', { className: 'rd-pm', children: [
-      jsx('div', { className: 'rd-air', children: `${t.title} · ${label(kind, language)}` }),
-      jsxs('div', { className: 'rd-route', children: [jsx('span', { children: a.from || '—' }), to ? jsx('span', { className: 'ar', children: '→' }) : null, to ? jsx('span', { children: to }) : null] }),
-      jsx('div', { className: 'rd-ttl', style: { fontSize: '.92rem' }, children: task.title }),
-      jsxs('div', { className: 'rd-pg', children: [
-        a.depart && a.depart.day ? jsxs('div', { children: [jsx('span', { className: 'k', children: t.depart }), jsx('b', { children: `${a.depart.day} ${a.depart.month}${a.depart.time && a.depart.time !== '00:00' ? ' · ' + a.depart.time : ''}` })] }) : null,
-        a.return && a.return.day ? jsxs('div', { children: [jsx('span', { className: 'k', children: t.back }), jsx('b', { children: `${a.return.day} ${a.return.month}` })] }) : null,
-      ] }),
-      jsx('div', { className: 'rd-bar', style: { color: 'var(--rd-dim)' } }),
-    ] }),
-    jsxs('div', { className: 'rd-stub', children: [
-      jsxs('div', { children: [jsx('div', { className: 'k', children: 'PNR' }), jsx('div', { className: 'v', children: a.code ? String(a.code).slice(0, 6) : '—' })] }),
-      jsx('div', { className: 'rd-bar', style: { color: 'var(--rd-sub)', height: '34px' } }),
-      jsx(Sig, { n: bars(score) }),
-    ] }),
-  ] })
-}
-
-function Receipt({ task, kind, t, language, score }) {
-  const a = task.artifact || {}
-  const amount = a.amount && a.amount.value != null ? `${a.amount.value} ${a.amount.currency || ''}`.trim() : ''
-  return jsxs('div', { className: 'rd-rp', children: [
-    jsx('div', { className: 'rd-store', children: a.vendor || label(kind, language) }),
-    ...(a.lines || []).slice(0, 2).map((line, i) => jsxs('div', { className: 'rd-li', children: [jsx('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, children: line }), jsx('span', { children: '·' })] }, i)),
-    a.lines && a.lines.length ? null : jsxs('div', { className: 'rd-li', children: [jsx('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, children: task.title }), jsx('span', { children: '·' })] }),
-    amount ? jsxs('div', { className: 'rd-li t', children: [jsx('span', { children: t.total.toUpperCase() }), jsx('span', { children: amount })] }) : jsxs('div', { className: 'rd-li t', children: [jsx('span', { children: task.title }), jsx('span', { children: '✓' })] }),
-    jsx('div', { className: 'rd-rst', children: task.summary ? String(task.summary).slice(0, 48) : '' }),
-  ] })
-}
-
-function Ticket({ task, kind, t, language, score }) {
-  const a = task.artifact || {}
-  return jsxs('div', { className: 'rd-ticket', children: [
-    jsx('div', { className: 'rd-spine', children: a.repo ? String(a.repo).split('/').pop() : label(kind, language) }),
-    jsxs('div', { className: 'rd-pad', style: { flex: 1 }, children: [
-      jsxs('div', { className: 'rd-tl', children: [jsx('span', { className: 'rd-ko', children: a.repo || label(kind, language) }), jsx(Sig, { n: bars(score) })] }),
-      a.number || a.branch ? jsx('div', { className: 'rd-prn', children: [a.number, a.branch ? `⎇ ${a.branch}` : '', a.pr ? t.pr : ''].filter(Boolean).join(' · ') }) : null,
-      jsx('div', { className: 'rd-ttl', children: task.title }),
-      task.summary ? jsx('div', { className: 'rd-sum', style: { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }, children: task.summary }) : null,
-      chips(task, t).length ? jsx('div', { className: 'rd-facts', children: chips(task, t) }) : null,
-    ] }),
-  ] })
-}
-
-function Tag({ task, kind, t, language, score }) {
-  const a = task.artifact || {}
-  const sev = a.severity || a.level || ''
-  return jsxs(Fragment, { children: [
-    jsx('div', { className: 'rd-haz' }),
-    jsxs('div', { className: 'rd-band', children: [jsx('span', { children: kind.icon }), jsx('span', { className: 'rd-sev', children: sev ? String(sev) : t.question }), jsx(Sig, { n: bars(score) })] }),
-    jsxs('div', { className: 'rd-pad', children: [
-      jsx('div', { className: 'rd-ttl', children: task.title }),
-      a.question || task.summary ? jsx('div', { className: 'rd-sum', children: a.question || task.summary }) : null,
-    ] }),
-  ] })
-}
-
-function CalendarLeaf({ task, kind, t, language, score }) {
-  const a = task.artifact || {}; const due = a.due || {}
-  return jsxs('div', { className: 'rd-cal', children: [
-    jsxs('div', { className: 'rd-leaf', children: [jsx('span', { className: 'mo', children: due.month || '' }), jsx('span', { className: 'dy', children: due.day != null ? String(due.day) : kind.icon }), jsx('span', { className: 'wd', children: due.weekday || '' })] }),
-    jsxs('div', { className: 'rd-pad', style: { flex: 1 }, children: [
-      jsxs('div', { className: 'rd-tl', children: [jsx('span', { className: 'rd-ko', children: a.days_left != null ? t.daysLeft(a.days_left) : label(kind, language) }), jsx(Sig, { n: bars(score) })] }),
-      jsx('div', { className: 'rd-ttl', children: task.title }),
-      task.summary ? jsx('div', { className: 'rd-sum', children: task.summary }) : null,
-    ] }),
-  ] })
-}
-
-function Dial({ task, kind, t, language, score }) {
-  const a = task.artifact || {}
-  const pct = a.percent != null ? a.percent : 60
-  const val = a.value != null ? a.value : (kind.icon || '•')
-  return jsxs('div', { className: 'rd-pad', children: [
-    jsxs('div', { className: 'rd-tl', children: [jsx('span', { className: 'rd-ko', children: a.schedule_label || label(kind, language) }), jsx(Sig, { n: bars(score) })] }),
-    jsxs('div', { style: { display: 'flex', alignItems: 'center', gap: '13px', minWidth: 0 }, children: [
-      jsx('div', { className: 'rd-gauge', style: { '--p': String(pct) }, children: jsx('b', { children: String(val) }) }),
-      jsxs('div', { style: { minWidth: 0 }, children: [jsx('div', { className: 'rd-ttl', style: { fontSize: '.92rem' }, children: task.title }), task.summary ? jsx('div', { className: 'rd-sum', style: { fontSize: '.78rem' }, children: task.summary }) : null] }),
-    ] }),
-  ] })
-}
-
-function Note({ task, kind, t, language, score }) {
-  const a = task.artifact || {}
-  return jsxs(Fragment, { children: [
-    jsx('div', { className: 'rd-nstripe' }),
-    jsxs('div', { className: 'rd-pad rd-npad', children: [
-      jsxs('div', { className: 'rd-tl', children: [jsx('span', { className: 'rd-ko', children: a.eyebrow || label(kind, language) }), jsx(Sig, { n: bars(score) })] }),
-      a.headline ? jsx('div', { className: 'rd-hl', children: a.headline }) : null,
-      jsx('div', { className: 'rd-ttl', children: task.title }),
-      task.summary ? jsx('div', { className: 'rd-sum', children: task.summary }) : null,
-    ] }),
-  ] })
-}
-
-const LAYOUTS = { 'boarding-pass': BoardingPass, receipt: Receipt, ticket: Ticket, calendar: CalendarLeaf, tag: Tag, dial: Dial, note: Note }
 
 function Card({ task, kind, t, language, selected, checked, leaving, onSelect, onToggle }) {
-  const score = scoreOf(task)
   const pending = (task.proposals || []).filter((p) => p.status === 'pending' || p.status === 'sent').length
   const sender = task.context && task.context.sender
   const onClick = (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) { e.preventDefault(); onToggle(task.id) } else onSelect(task.id) }
   return jsxs('button', { type: 'button', className: cn('rd-obj', 'rd-task-card', leaving && 'rd-leaving'), 'data-id': task.id,
-    style: { '--tc': tintOf(task, kind) }, 'data-sel': selected ? 'true' : 'false', 'data-checked': checked ? 'true' : 'false', onClick,
+    'data-sel': selected ? 'true' : 'false', 'data-checked': checked ? 'true' : 'false', onClick,
     children: [
-      jsx('span', { className: 'rd-task-icon', 'aria-hidden': 'true', children: kind.icon || '•' }),
+      jsx('span', { className: 'rd-task-icon', children: jsx(TaskIcon, { task, kind }) }),
       jsxs('span', { className: 'rd-task-body', children: [
-        jsxs('span', { className: 'rd-task-eyebrow', children: [label(kind, language) || task.kind || t.taskTab, jsx(Sig, { n: bars(score) })] }),
+        jsx('span', { className: 'rd-task-eyebrow', children: label(kind, language) || task.kind || t.taskTab }),
         jsx('span', { className: 'rd-task-title', children: task.title }),
         task.summary ? jsx('span', { className: 'rd-task-summary', children: task.summary }) : null,
         sender || task.due_at || pending || task.jobs_running ? jsxs('span', { className: 'rd-task-facts', children: [
@@ -587,8 +414,8 @@ function StackCard({ unit, data, t, language, onExpand }) {
   const top = items[0]
   const kind = kindOf(data, top)
   const name = (top.entities && top.entities.repo) || label(kind, language)
-  return jsxs('button', { type: 'button', className: 'rd-obj rd-task-card rd-stackcard', style: { '--tc': tintOf(top, kind) }, onClick: onExpand, children: [
-    jsx('span', { className: 'rd-task-icon', 'aria-hidden': 'true', children: kind.icon || '•' }),
+  return jsxs('button', { type: 'button', className: 'rd-obj rd-task-card rd-stackcard', onClick: onExpand, children: [
+    jsx('span', { className: 'rd-task-icon', children: jsx(TaskIcon, { task: top, kind }) }),
     jsxs('span', { className: 'rd-task-body', children: [
       jsxs('span', { className: 'rd-task-eyebrow', children: [name, jsx('span', { className: 'rd-stackn', children: String(items.length) })] }),
       jsx('span', { className: 'rd-task-title', children: top.title }),
@@ -602,7 +429,7 @@ function StackCard({ unit, data, t, language, onExpand }) {
 function Context({ context, t }) {
   if (!context || !(context.sender || context.excerpt)) return null
   const head = [context.sender, context.when, context.count > 1 ? `${context.count} msgs` : null].filter(Boolean).join(' · ')
-  return jsxs('div', { className: 'rounded-md border border-(--rd-line) p-2 text-xs', children: [
+  return jsxs('div', { className: 'rd-context text-xs', children: [
     jsxs('div', { className: 'mb-1', style: { color: 'var(--rd-sub)' }, children: [jsx('b', { children: `${t.context}: ` }), head] }),
     context.subject ? jsx('div', { style: { fontStyle: 'italic', color: 'var(--rd-dim)' }, children: context.subject }) : null,
     context.excerpt ? jsx('blockquote', { className: 'mt-1 pl-2', style: { borderLeft: '2px solid var(--rd-line)', color: 'var(--rd-sub)' }, children: context.excerpt }) : null,
@@ -612,7 +439,7 @@ function Context({ context, t }) {
 function Proposal({ proposal, t, onFeedback }) {
   const [busy, setBusy] = useState(false)
   const [detail, setDetail] = useState('')
-  const options = proposal.options && proposal.options.length ? proposal.options : [{ id: 'do', label: '✅' }, { id: 'no', label: '❌' }]
+  const options = proposal.options && proposal.options.length ? proposal.options : [{ id: 'do', label: t.confirm }, { id: 'no', label: t.dismiss }]
   const act = async (option) => {
     setBusy(true)
     try {
@@ -623,13 +450,13 @@ function Proposal({ proposal, t, onFeedback }) {
   }
   const inFlight = proposal.status === 'waiting' || proposal.status === 'executing' || proposal.status === 'accepted'
   const isNews = proposal.operation === 'inform'
-  return jsxs('div', { className: 'mb-2 rounded-md border border-(--rd-line) p-2 text-sm', children: [
+  return jsxs('div', { className: 'rd-proposal', children: [
     jsxs('div', { className: 'flex items-start justify-between gap-2', children: [
       jsxs('div', { children: [jsx('div', { className: 'font-medium', children: isNews ? (proposal.message || proposal.title) : proposal.title }), proposal.reason ? jsx('div', { className: 'text-xs', style: { color: 'var(--rd-sub)' }, children: proposal.reason }) : null] }),
       jsxs('div', { className: 'flex shrink-0 flex-col items-end gap-0.5 text-[10px]', style: { color: 'var(--rd-dim)' }, children: [isNews ? null : jsx(Badge, { variant: 'secondary', className: 'text-[10px]', children: proposal.action_class }), inFlight ? jsx('span', { children: proposal.status === 'waiting' ? `${t.waiting}${proposal.wait_reason ? ': ' + proposal.wait_reason : ''}` : t.executing }) : null] }),
     ] }),
     proposal.draft ? jsxs('div', { className: 'mt-1 rounded p-2 text-xs whitespace-pre-wrap', style: { background: 'var(--rd-panel)' }, children: [jsx('b', { children: `${t.draft}: ` }), proposal.draft, proposal.draft_truncated ? '…' : ''] }) : null,
-    detail ? jsx('div', { className: 'mt-1 rounded border border-(--rd-line) p-2 text-xs whitespace-pre-wrap', children: detail }) : null,
+    detail ? jsx('div', { className: 'rd-proposal-detail', children: detail }) : null,
     !inFlight ? jsx('div', { className: 'mt-2 flex flex-wrap gap-1', children: options.slice(0, 3).map((option, index) => jsx(RadarButton, { size: 'sm', variant: index === 0 ? 'default' : 'outline', disabled: busy, onClick: () => act(option.id), children: option.label }, option.id)) }) : null,
   ] })
 }
@@ -644,18 +471,35 @@ function ReportFrame({ taskId, t }) {
   }, [open, taskId])
   return jsxs('div', { children: [
     jsx(RadarButton, { size: 'sm', variant: 'ghost', onClick: () => setOpen(!open), children: open ? t.hideReport : t.report }),
-    open && src ? jsx('div', { className: 'mt-2 h-[480px] overflow-hidden rounded-md border border-(--rd-line)', children: jsx(SandboxedFrame, { src, title: `Radar ${taskId}`, className: 'h-full w-full' }) }) : null,
+    open && src ? jsx('div', { className: 'rd-report', children: jsx(SandboxedFrame, { src, title: `Radar ${taskId}`, className: 'h-full w-full' }) }) : null,
   ] })
 }
 
+function artifactValue(value) {
+  if (value == null || value === '') return ''
+  if (Array.isArray(value)) return value.map(artifactValue).filter(Boolean).join(' · ')
+  if (typeof value === 'object') {
+    const date = value.day && value.month ? `${value.day} ${value.month}` : ''
+    const rest = Object.entries(value).filter(([key]) => !['iso', 'label', ...(date ? ['day', 'month'] : [])].includes(key))
+      .map(([, entry]) => artifactValue(entry)).filter(Boolean)
+    return [date, ...rest].filter(Boolean).join(' · ')
+  }
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No'
+  return String(value)
+}
+function ArtifactDetails({ task, t }) {
+  const rows = Object.entries(task.artifact || {}).filter(([key, value]) => key !== 'layout' && artifactValue(value))
+  if (!rows.length) return null
+  return jsx('div', { className: 'rd-artifact', 'aria-label': t.details, children: rows.map(([key, value]) => jsxs('div', { className: 'rd-artifact-item', children: [
+    jsx('span', { className: 'k', children: key.replace(/_/g, ' ') }),
+    jsx('span', { className: 'v', children: key === 'days_left' ? t.daysLeft(Number(value)) : artifactValue(value) }),
+  ] }, key)) })
+}
 function Focus({ task, kind, t, language, onClose, onFeedback, onDismiss }) {
   const [msg, setMsg] = useState('')
   const [sending, setSending] = useState(false)
   const proposals = task.proposals || []
   const missing = (task.checklist || []).filter((c) => c.status === 'missing')
-  const layout = layoutOf(task, kind)
-  const Inner = LAYOUTS[layout] || Note
-  const score = scoreOf(task)
   const act = (action) => {
     if (action === 'later') { post(`/tasks/${task.id}/action`, { action }).then((r) => onFeedback(r)).catch((e) => onFeedback({ outcome: 'error', text: String(e) })); return }
     onClose(); onDismiss([task.id], action)
@@ -668,23 +512,23 @@ function Focus({ task, kind, t, language, onClose, onFeedback, onDismiss }) {
   }
   return jsx('div', { className: 'rd-scrim', onMouseDown: onClose, children:
     jsxs('div', { className: 'rd-focus', onMouseDown: (e) => e.stopPropagation(), children: [
-      jsx('div', { className: 'rd-focus-card', children: jsx('div', { className: 'rd-obj', style: { '--tc': tintOf(task, kind) }, children: jsx(Inner, { task, kind, t, language, score }) }) }),
       jsxs('div', { className: 'rd-focus-panel', children: [
         jsxs('div', { className: 'rd-focus-head', children: [
-          jsxs('div', { style: { minWidth: 0 }, children: [jsx('div', { className: 'rd-focus-eyebrow', children: `${kind.icon} ${label(kind, language)} · ${t.status[task.status] || task.status}` }), jsx('div', { className: 'rd-focus-title', children: task.title })] }),
+          jsxs('div', { style: { minWidth: 0 }, children: [jsx('div', { className: 'rd-focus-eyebrow', children: `${label(kind, language)} · ${t.status[task.status] || task.status}` }), jsx('div', { className: 'rd-focus-title', children: task.title })] }),
           jsx('button', { className: 'rd-ghost', onClick: onClose, children: '✕' }),
         ] }),
         jsxs('div', { className: 'rd-focus-body', children: [
           task.summary ? jsx('p', { style: { margin: 0, color: 'var(--rd-sub)', fontSize: '.9rem', lineHeight: 1.5 }, children: task.summary }) : null,
+          jsx(ArtifactDetails, { task, t }),
           jsx(Context, { context: task.context, t }),
           missing.length ? jsxs('div', { style: { fontSize: '.8rem' }, children: [jsx('b', { children: `${t.checklist}: ` }), missing.map((c) => c.item).join('; ')] }) : null,
           task.entities && task.entities.pr ? jsx('a', { style: { fontSize: '.8rem', textDecoration: 'underline' }, href: task.entities.pr, target: '_blank', rel: 'noreferrer', children: task.entities.pr }) : null,
           jsxs('div', { children: [jsx('div', { className: 'rd-focus-eyebrow', style: { marginBottom: '7px' }, children: t.proposals }), proposals.length ? proposals.map((p) => jsx(Proposal, { proposal: p, t, onFeedback }, p.id)) : jsx('div', { style: { fontSize: '.8rem', color: 'var(--rd-dim)' }, children: t.nothingPending })] }),
           task.draft && !proposals.some((p) => p.draft) ? jsxs('div', { style: { background: 'var(--rd-panel)', borderRadius: '8px', padding: '8px', fontSize: '.8rem', whiteSpace: 'pre-wrap' }, children: [jsx('b', { children: `${t.draft}: ` }), task.draft] }) : null,
           jsxs('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '6px' }, children: [
-            jsx(RadarButton, { size: 'sm', variant: 'outline', onClick: () => act('later'), children: `⏰ ${t.later}` }),
-            jsx(RadarButton, { size: 'sm', variant: 'outline', onClick: () => act('mute'), children: `🔕 ${t.mute}` }),
-            jsx(RadarButton, { size: 'sm', variant: 'outline', onClick: () => act('done'), children: `✔️ ${t.done}` }),
+            jsx(RadarButton, { size: 'sm', variant: 'outline', onClick: () => act('later'), children: t.later }),
+            jsx(RadarButton, { size: 'sm', variant: 'outline', onClick: () => act('mute'), children: t.mute }),
+            jsx(RadarButton, { size: 'sm', variant: 'outline', onClick: () => act('done'), children: t.done }),
           ] }),
           jsx(ReportFrame, { taskId: task.id, t }),
         ] }),
@@ -714,9 +558,6 @@ function InfoModal({ info, onClose }) {
 }
 
 /* ---- rail ---- */
-function effectColor(effect) {
-  return effect === 'notify' ? 'var(--rd-olive)' : effect === 'digest' ? 'var(--rd-sky)' : effect === 'prefer' ? 'var(--rd-slate)' : 'var(--rd-brick)'
-}
 function ruleLabel(p) {
   const s = p.scope || {}
   // A bot relayed from one address is named by its display name, so show it beside the address it comes from.
@@ -782,7 +623,7 @@ function Preferences({ preferences, t, onFeedback }) {
         jsxs('div', { className: 'rd-rule-content', children: [
           jsx('div', { className: 'rd-rule-instruction', children: p.instruction || ruleLabel(p) }),
           jsxs('div', { className: 'rd-rule-meta', children: [
-            jsx('span', { className: 'rd-rule-effect', style: { '--rule-color': effectColor(p.effect) }, children: t.effects[p.effect] || p.effect }),
+            jsx('span', { className: 'rd-rule-effect', children: t.effects[p.effect] || p.effect }),
             jsx('span', { children: t.rulesDimensionNames[p.dimension] || p.dimension || t.rulesDimensionNames.notification }),
             p.origin ? jsx('span', { children: (t.originMap && t.originMap[p.origin]) || p.origin }) : null,
             ...Object.entries(p.scope || {}).map(([field, value]) => jsx('span', { children: `${t.rulesScopeNames[field] || field}: ${value}` }, field)),
@@ -826,7 +667,7 @@ function Suggestions({ suggestions, t, onFeedback }) {
 function Patterns({ patterns, t, onFeedback, onInspect }) {
   if (!patterns.length) return null
   const inspect = (p) => onInspect({
-    eyebrow: t.patterns, title: p.name || p.summary || '—', dot: 'var(--rd-sky)',
+    eyebrow: t.patterns, title: p.name || p.summary || '—',
     rows: [
       { k: t.details, v: p.description || p.summary || '' },
       { k: t.stateLabel, v: p.status || '' },
@@ -838,7 +679,6 @@ function Patterns({ patterns, t, onFeedback, onInspect }) {
   return jsxs('div', { className: 'rd-card', children: [
     jsx('h4', { children: t.patterns }),
     patterns.slice(0, 8).map((p) => jsxs('button', { type: 'button', className: 'rd-rulebtn', title: p.summary || p.description || '', onClick: () => inspect(p), children: [
-      jsx('span', { className: 'd', style: { background: 'var(--rd-sky)' } }),
       jsx('span', { className: 'nm', children: p.name || p.summary }),
       (p.status === 'proposed' || p.status === 'candidate') ? jsx('span', { className: 'ef', children: t.suggestions }) : null,
       jsx('span', { className: 'ca', children: '›' }),
@@ -968,9 +808,9 @@ function RadarPage() {
     ] }) }),
     tab === 'tasks' && sel.size ? jsxs('div', { className: 'rd-batchbar', children: [
       jsxs('b', { children: [String(sel.size), ' ', t.selected] }),
-      jsx('button', { onClick: () => dismiss([...sel], 'done'), children: `✔️ ${t.done}` }),
-      jsx('button', { onClick: () => dismiss([...sel], 'mute'), children: `🔕 ${t.mute}` }),
-      jsx('button', { onClick: () => dismiss([...sel], 'later'), children: `⏰ ${t.later}` }),
+      jsx('button', { onClick: () => dismiss([...sel], 'done'), children: t.done }),
+      jsx('button', { onClick: () => dismiss([...sel], 'mute'), children: t.mute }),
+      jsx('button', { onClick: () => dismiss([...sel], 'later'), children: t.later }),
       jsx('button', { className: 'x', title: t.clearSel, onClick: () => setSel(new Set()), children: '✕' }),
     ] }) : null,
     selected ? jsx(Focus, { task: selected, kind: kindOf(data, selected), t, language, onClose: () => setSelectedId(null), onFeedback, onDismiss: dismiss }, selected.id) : null,
