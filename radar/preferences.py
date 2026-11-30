@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-FIELDS = frozenset({"id", "dimension", "scope", "effect", "exceptions", "instruction", "origin", "status"})
+FIELDS = frozenset({"id", "title", "dimension", "scope", "effect", "exceptions", "instruction", "origin", "status"})
 DIMENSIONS = frozenset({"notification", "investigation", "response"})
 EFFECTS = frozenset({"silent", "digest", "notify", "prefer"})
 ORIGINS = frozenset({"explicit", "inferred", "imported"})
@@ -105,11 +105,13 @@ def topic_of_signal(signal: dict[str, Any]) -> str:
 
 
 def validate_preference(data: Any) -> dict[str, Any]:
-    if not isinstance(data, dict) or set(data) != FIELDS:
+    if not isinstance(data, dict) or set(data) not in (FIELDS, FIELDS - {"title"}):
         raise ValueError("preference fields must match the schema")
     for key in ("id", "instruction"):
         if not isinstance(data[key], str) or not data[key].strip():
             raise ValueError(f"{key} must be a non-empty string")
+    if not isinstance(data.get("title", ""), str) or len(data.get("title", "")) > 120:
+        raise ValueError("title must be a string of at most 120 characters")
     for key, allowed in (("dimension", DIMENSIONS), ("effect", EFFECTS), ("origin", ORIGINS), ("status", STATUSES)):
         if not isinstance(data[key], str) or data[key] not in allowed:
             raise ValueError(f"invalid {key}")
@@ -130,11 +132,13 @@ def validate_preference(data: Any) -> dict[str, Any]:
 def new_preference(
     preference_id: str, *, instruction: str, dimension: str = "notification", scope: dict[str, str] | None = None,
     effect: str = "silent", exceptions: tuple[str, ...] = (), origin: str = "explicit", status: str = "active",
+    title: str = "",
 ) -> dict[str, Any]:
     return validate_preference(
         {
             "id": preference_id, "dimension": dimension, "scope": dict(scope or {}), "effect": effect,
             "exceptions": list(exceptions), "instruction": instruction, "origin": origin, "status": status,
+            "title": title,
         }
     )
 
