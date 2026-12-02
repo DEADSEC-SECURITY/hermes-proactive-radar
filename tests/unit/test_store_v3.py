@@ -132,6 +132,24 @@ def test_snoozed_proposals_wake_and_jobs_lifecycle(store: Store):
     assert store.expired_job_leases("2026-10-19T10:10:00Z") == []
 
 
+def test_a_model_is_shown_every_fact_not_the_first_forty_by_name(store: Store):
+    """On 2026-11-23 the owner's home address, 49th of 160 by name, was never shown to the planner, which asked them for
+    their postal code."""
+    import json
+
+    from radar.pipeline import extract, reason
+
+    for n in range(60):
+        store.upsert_fact(key=f"fact {n:03d}", value=str(n), confidence=0.9, provenance={}, now=NOW)
+    store.upsert_fact(key="home address", value="Calle Mayor 1, 28013 Madrid", confidence=0.9, provenance={}, now=NOW)
+    facts = store.facts_in_context()
+    assert len(facts) == 61
+    planned = json.loads(reason.build_input(now=NOW, owner={}, trust_level="assisted", extract=None, signals=[], candidates=[],
+                                            facts=facts, preferences=[], existing_task=None))
+    assert "28013" in json.dumps(planned["facts"])
+    assert "28013" in extract.build_input([], owner={}, now=NOW, facts=facts, open_tasks=[])
+
+
 def test_facts_keep_highest_confidence_and_preferences_are_versioned(store: Store):
     store.upsert_fact(key="Shoe Size", value="42", confidence=0.9, provenance={"signal_id": "s1"}, now=NOW)
     store.upsert_fact(key="shoe size", value="48", confidence=0.3, provenance={"signal_id": "s2"}, now=LATER)

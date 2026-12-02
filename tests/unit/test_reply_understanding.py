@@ -84,6 +84,34 @@ def test_the_model_reads_other_languages_and_matches_the_answer_by_meaning(store
     assert verdict["intent"] == "approve" and verdict["option"] == "external" and verdict["source"] == "model"
 
 
+def test_a_sentence_that_takes_none_of_the_offered_answers_is_the_owners_decision_not_the_nearest_button(store):
+    """2026-11-23: «Vamos a dejarlo morir», to «use ENDGAME or rebuild Fake Factory?», was filed under «rebuild» and a plan
+    for 140 hours of work was started."""
+    cfg = active_config()
+    two = [{"id": "usar_endgame", "label": "Usar ENDGAME", "ack": "Aviso a formaciones."}, {"id": "rehacer", "label": "Rehacer Fake Factory", "ack": "Preparo la planificación."}]
+    transports = _notice(store, cfg, [("q", "ask", two, "¿Pueden las formaciones usar una sala de ENDGAME?")])
+    rt = _rt(store, cfg, transports, answers=[{"intent": "answer", "proposal_index": 0, "option": "rehacer", "reason": "neither: they drop it"}])
+    handled = asyncio.run(handle_text_reply(rt, _event("Vamos a dejarlo morir")))
+    assert handled["reason"] == "radar reply handled: own_answer"
+    settled = store.get_proposal("q")
+    assert settled["status"] == "succeeded" and settled["response"]["option"] == "" and settled["response"]["answer"] == "Vamos a dejarlo morir"
+    assert not store.list_jobs()  # nothing an offered answer promised is started
+    [words] = [s for s in store.list_signals() if s["kind"] == "user_reply"]
+    assert words["meta"]["words"] == "Vamos a dejarlo morir" and words["meta"]["answer"] == "" and words["meta"]["free_text"]
+    from radar.pipeline.process import _synthetic_extract
+
+    assert _synthetic_extract(words, store.get_task("t1"))["owner_answer"]["words"] == "Vamos a dejarlo morir"  # the planner decides from it
+
+
+def test_the_planner_is_given_the_owners_sentence_beside_the_answer_it_was_matched_to(store):
+    cfg = active_config()
+    transports = _notice(store, cfg, [("a", "ask", ASK, "¿Gestionáis vosotros el servidor de Mediahub?")])
+    rt = _rt(store, cfg, transports, answers=[{"intent": "approve", "proposal_index": 1, "option": "ours", "reason": ""}])
+    asyncio.run(handle_text_reply(rt, _event("sí, ese es nuestro, lo apagamos en enero")))
+    [words] = [s for s in store.list_signals() if s["kind"] == "user_reply" and s["meta"].get("answer")]
+    assert words["meta"]["words"].startswith("sí, ese es nuestro, lo apagamos en enero")
+
+
 def test_the_floor_keeps_its_guarantees_over_the_model(store):
     decisions = [{"index": 1, "id": "p1", "title": "¿Lo mando?", "operation": "gmail.reply", "answers": [{"id": "send", "label": "Enviar"}, {"id": "no", "label": "No"}], "open": True},
                  {"index": 2, "id": "p2", "title": "Otro", "operation": "ask", "answers": [{"id": "x", "label": "X"}], "open": False}]

@@ -54,7 +54,7 @@ _NEGATION = re.compile(
 )
 _DONE = re.compile(r"ya est[áa]|ya lo (he )?hecho|hecho ya|already done|done already|i did it|ya lo compr|ya lo reserv|already (booked|bought|sent)")
 
-INTENTS = ("approve", "reject", "edit_request", "preference", "question", "thanks", "later", "done", "instruction", "unclear")
+INTENTS = ("approve", "reject", "edit_request", "preference", "question", "thanks", "later", "done", "instruction", "answer", "unclear")
 
 def _affirms(text: str) -> bool:
     return bool(_YES.match(text) or _APPROVE.search(text))
