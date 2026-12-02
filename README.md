@@ -92,6 +92,8 @@ Then, from the chat where you want to hear from Radar:
 
 Radar starts in **shadow mode**: it runs everything and sends nothing, so you can look at what it would have done (`hermes radar tasks`, `/radar status`) before letting it speak. Set `mode: active` in the plugin settings when you are happy with it. The first warmup starts on the gateway's next cycle; `/radar warmup status` tells you what it found.
 
+The panel in Hermes Desktop is switched on separately: open **Capabilities → Plugins**, find Radar in the installed list and turn it on. Hermes Desktop leaves it off after an install.
+
 The full walkthrough, including Gmail push, GitHub and command-line connectors, is in [`docs/onboarding.md`](docs/onboarding.md).
 
 ---
