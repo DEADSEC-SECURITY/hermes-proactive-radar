@@ -398,13 +398,43 @@ def test_drafted_replies_stay_on_the_task_and_show_in_the_notice(store):
     assert proposal["params"]["draft"].startswith("Hi Hans") and proposal["params"]["draft_ref"] == "Draft ID: r123"
     text = build_notice(task, [proposal], language="es")["text"]
     assert "Propongo responder" in text and "Could you send screenshots?" in text
-    # A later bundle without a new draft still attaches the pending one; sending it clears it.
+    # A later plan keeps the pending draft on the task, but a step that sends nothing never carries it: what the owner
+    # approves on «Comprobar CI» is checking CI (2026-11-19: a reply rode on «back up and update the plugins»).
     replan = plan_answer(task_match={"decision": "advances", "task_id": task["id"], "why": "ci"}, task={**plan_answer()["task"], "kind": "work_item"},
                          proposals=[{"title": "Comprobar CI", "rationale": "", "action_class": "read", "operation": "investigate", "when": "", "urgency": "normal", "options": []}])
     again = act.apply(store, cfg, signals=[], extract=None, plan=reason.validate_plan(replan), now_dt=NOW + timedelta(hours=1), preferences=[], existing_task=store.get_task(task["id"]))
-    assert store.get_proposal(again.proposals[0])["params"]["draft"].startswith("Hi Hans")
+    assert "draft" not in store.get_proposal(again.proposals[0])["params"] and "draft_ref" not in store.get_proposal(again.proposals[0])["params"]
+    assert store.get_task(task["id"])["entities"]["draft"]["text"].startswith("Hi Hans")
     act.forget_draft(store, task["id"], "2026-10-19T12:00:00Z")
     assert "draft" not in store.get_task(task["id"])["entities"]
+
+
+def test_a_reply_nobody_expects_is_not_kept_and_no_other_step_carries_a_text(store):
+    """2026-11-19: a read step about a scanner's alert (an automated sender) wrote a «reply»; it was kept on the task and
+    copied onto every later step, among them the web.act the owner approved."""
+    cfg = config()
+    now = "2026-10-19T10:00:00Z"
+    store.add_source(source_id="src", kind="gmail", account_ref="a", resource_scope={}, retention_days=30, now=now)
+    store.add_signal(signal_id="s1", source_id="src", kind="email", occurred_at=now, external_ref="m1", group_key="g", title="[Alert] Problems found",
+                     snippet="", meta={"sender": "wordpress@site.example", "account": "a@example.org"}, fingerprint="f", now=now)
+    store.create_task(task_id="t1", kind="check", title="Vulnerabilidad en un plugin", summary="", entities={}, expectations=[], checklist=[], now=now)
+    store.link_task_signal("t1", "s1", "origin", now)
+    store.finish_signals([store.get_signal("s1")], status="extracted", reason="new", now=now, extracts={"s1": {"sender_kind": "automated", "reply_expected": "none"}})
+    result = {"proposed_reply": "Hola: hemos recibido un aviso. ¿Hacemos copia completa?", "job": {"refs": [], "status": "succeeded"}}
+    assert act.remember_draft(store, store.get_task("t1"), result, now) is None and "draft" not in store.get_task("t1")["entities"]
+    # A person wrote: the reply is kept, and only the step that sends it carries it.
+    store.finish_signals([store.get_signal("s1")], status="extracted", reason="new", now=now, extracts={"s1": {"sender_kind": "colleague", "reply_expected": "substantive"}})
+    assert act.remember_draft(store, store.get_task("t1"), result, now)["text"].startswith("Hola")
+    plan = plan_answer(task_match={"decision": "advances", "task_id": "t1", "why": "result"}, task={**plan_answer()["task"], "kind": "check"}, proposals=[
+        {"title": "Hacer copia completa y actualizar plugins", "rationale": "", "action_class": "external", "operation": "web.act", "when": "", "urgency": "normal",
+         "options": [{"id": "hacer_copia", "label": "Hacer copia y actualizar"}, {"id": "no", "label": "No"}]},
+        {"title": "Responder con el plan", "rationale": "", "action_class": "external", "operation": "gmail.reply", "when": "", "urgency": "normal",
+         "options": [{"id": "enviar", "label": "Enviar la respuesta"}, {"id": "no", "label": "No"}], "basis": "findings"},
+    ])
+    applied = act.apply(store, cfg, signals=[], extract={**extract_step.validate_extract(extract_answer(category="check")), "job": {"status": "succeeded"}},
+                        plan=reason.validate_plan(plan), now_dt=NOW, preferences=[], existing_task=store.get_task("t1"))
+    by_operation = {p["operation_id"]: p for p in (store.get_proposal(i) for i in applied.proposals)}
+    assert "draft" not in by_operation["web.act"]["params"] and by_operation["gmail.reply"]["params"]["draft"].startswith("Hola")
 
 
 def test_receiver_follows_the_ingress_toggle_without_a_restart(store):

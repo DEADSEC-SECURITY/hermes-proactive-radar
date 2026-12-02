@@ -28,6 +28,7 @@ class Scope:
 
 _FK_OFF_MARKER = "-- pragma: foreign_keys=off"
 _FTS_TOKEN = re.compile(r"[0-9A-Za-zÀ-ÿ_]{3,}")
+FACTS_IN_CONTEXT = 300  # all of them today; the store caps a listing at 500
 
 
 class Store:
@@ -2562,6 +2563,12 @@ class Store:
     def record_owner_fact(self, *, key: str, value: str, provenance: dict[str, Any], now: str) -> None:
         """A fact the owner stated themselves: full confidence, origin "owner", never overridden by a guess."""
         self.upsert_fact(key=key, value=value, confidence=1.0, provenance={**provenance, "origin": "owner"}, now=now)
+
+    def facts_in_context(self) -> list[dict[str, Any]]:
+        """Every fact a model is given to plan, extract or carry out a step with. On 2026-11-23 the first forty by name
+        were all it saw: the owner's home address, the 49th of 160, was never shown, and Radar asked them for their
+        postal code."""
+        return self.list_facts(limit=FACTS_IN_CONTEXT)
 
     def list_facts(self, limit: int = 100) -> list[dict[str, Any]]:
         rows = self.db.execute(

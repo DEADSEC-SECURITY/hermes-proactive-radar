@@ -264,7 +264,7 @@ def _answer_ask(store: Any, proposal: dict[str, Any], *, option: str, actor: str
                 signal_id=str(uuid4()), source_id=source_id, kind="user_reply", occurred_at=now,
                 external_ref=f"answer:{proposal['id']}", group_key=f"task:{task_id}", title=f"{question} → {label}",
                 snippet=f"{question} {label}." + (f" {key} = {value}." if key else "") + (f" {note[:300]}" if note else ""),
-                meta={"task_id": task_id, "proposal_id": proposal["id"], "question": question, "answer": label,
+                meta={"task_id": task_id, "proposal_id": proposal["id"], "question": question, "answer": label, "words": note[:1000],
                       "fact": {"key": key, "value": value} if key else {}, "source_kind": "owner", "platform": channel},
                 fingerprint=f"answer:{proposal['id']}", now=now,
             )
@@ -277,6 +277,57 @@ def _answer_ask(store: Any, proposal: dict[str, Any], *, option: str, actor: str
     )
     _engaged(store, task_id, "answered", now_dt, language=language)
     return {"outcome": "answered", "text": _ack(options[index], language, value), "proposal": store.get_proposal(proposal["id"])}
+
+
+def answer_in_own_words(store: Any, config: dict[str, Any], *, proposal_id: str, words: str, actor: str, now_dt: datetime,
+                        channel: str = "telegram") -> dict[str, Any]:
+    """The owner settled a step in their own way, with none of the answers it offered ("we will let it die" to "replace
+    it or rebuild it?", 2026-11-23, which a reader filed under "rebuild" and started 140 hours of planning). The step
+    is closed with their sentence as its answer, nothing it offered is done, and the sentence becomes a signal of the
+    task: the plan starts again from what they decided."""
+    language = config.get("owner", {}).get("language", "es")
+    now = iso(now_dt)
+    said = " ".join(str(words or "").split())[:1000]
+    try:
+        proposal = store.get_proposal(proposal_id)
+    except KeyError:
+        return {"outcome": "stale", "text": t(language, "unknown_callback"), "proposal": None}
+    if proposal.get("status") not in CANCELLABLE or not said:
+        return {"outcome": "stale", "text": t(language, "unknown_callback"), "proposal": proposal}
+    is_ask = proposal.get("operation_id") == "ask"
+    key = str(((proposal.get("params") or {}).get("fact") or {}).get("key") or "") if is_ask else ""
+    if key:
+        try:
+            store.record_owner_fact(key=key, value=said[:300], provenance={"proposal_id": proposal_id, "at": now, "channel": channel}, now=now)
+        except ValueError:
+            key = ""
+    response = {"option": "", "actor": actor, "channel": channel, "note": said[:500], "answer": said[:500], "own_words": True}
+    if is_ask:
+        store.respond_proposal(proposal_id, decision="accepted", response=response, now=now)
+        store.set_proposal_status(proposal_id, "succeeded", now)  # an answered question is settled, not approved work
+    else:
+        store.respond_proposal(proposal_id, decision="declined", response=response, now=now)  # the offered step is not what they chose
+    task_id = proposal.get("task_id")
+    question = str(proposal.get("title") or "")
+    if task_id:
+        try:
+            store.add_signal(
+                signal_id=str(uuid4()), source_id=store.ensure_owner_source(now), kind="user_reply", occurred_at=now,
+                external_ref=f"answer:{proposal_id}", group_key=f"task:{task_id}", title=f"{question[:80]} → {said[:120]}",
+                snippet=f"{question} {said[:400]}",
+                meta={"task_id": task_id, "proposal_id": proposal_id, "question": question, "answer": "", "words": said,
+                      "fact": {"key": key, "value": said[:300]} if key else {}, "free_text": True, "source_kind": "owner", "platform": channel},
+                fingerprint=f"answer:{proposal_id}", now=now,
+            )
+        except Exception:
+            pass
+    store.add_audit(
+        audit_id=str(uuid4()), event_type="owner_response", subject_type="proposal", subject_id=proposal_id,
+        correlation_id=task_id, actor_kind=who(channel), decision_code="answered_own_words",
+        metadata={"channel": channel, "chars": len(said), "fact": key}, now=now,
+    )
+    _engaged(store, task_id, "answered", now_dt, language=language)
+    return {"outcome": "own_answer", "text": t(language, "reply_ack_own_answer"), "proposal": store.get_proposal(proposal_id)}
 
 
 ACK_LIMIT = 180  # it travels as a toast (200 characters) and as the last line of the notice
@@ -352,7 +403,7 @@ def record_owner_words(store: Any, *, outbox_row: dict[str, Any], text: str, act
             signal_id=signal_id, source_id=source_id, kind="user_reply", occurred_at=now,
             external_ref=f"words:{outbox_row.get('id')}:{now}", group_key=f"task:{task_id}",
             title=f"{question[:80]} → {words[:120]}", snippet=words[:500],
-            meta={"task_id": task_id, "proposal_id": proposal_ids[0] if proposal_ids else "", "question": question, "answer": words,
+            meta={"task_id": task_id, "proposal_id": proposal_ids[0] if proposal_ids else "", "question": question, "answer": words, "words": words,
                   "fact": {}, "free_text": True, "source_kind": "owner", "platform": channel},
             fingerprint=f"words:{outbox_row.get('id')}:{canonical_hash(words)[:16]}", now=now,
         )
@@ -522,7 +573,7 @@ def resolve_reply(
     index = int(intent.get("proposal_index") or 0)
     reminder = outbox_row.get("kind") == "digest"
     target: str | None = None
-    decides = kind in ("approve", "reject", "later", "done", "edit_request")
+    decides = kind in ("approve", "reject", "later", "done", "edit_request", "answer")
     if index and decides:
         if index > len(proposal_ids):
             return {"outcome": "unknown_number", "text": t(language, "reply_unknown_number", n=index, count=len(proposal_ids))}
@@ -540,6 +591,8 @@ def resolve_reply(
     task_id = outbox_row.get("task_id") or payload.get("task_id")
     if target and (index or not task_id):
         task_id = _task_of(store, target) or task_id
+    if kind == "answer" and target:
+        return answer_in_own_words(store, config, proposal_id=target, words=note, actor=actor, now_dt=now_dt)
     if kind == "approve" and target:
         return respond_to_proposal(store, config, proposal_id=target, option=_chosen(store, target, intent, "yes"), actor=actor, now_dt=now_dt, note=note)
     if kind in ("approve", "reject") and not open_ids and task_id:

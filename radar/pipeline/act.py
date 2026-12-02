@@ -11,7 +11,7 @@ from uuid import uuid4
 
 from ..delivery.cadence import next_delivery
 from ..i18n import t
-from ..trust import decision_like, may_auto_run, needs_consent
+from ..trust import decision_like, may_auto_run, needs_consent, sends_text
 from .sessions import session_of, task_session_active
 from ..mailtext import attachment_facts, unsendable
 from ..models import TASK_TERMINAL, canonical_hash
@@ -404,6 +404,8 @@ def remember_draft(store: Any, task: dict[str, Any], extract: dict[str, Any], no
     entities = dict(task.get("entities") or {})
     if text and not _has_correspondent(store, task["id"]):
         text = ""  # nobody to reply to (a chat session, a calendar event): a "reply" makes no sense
+    if text and str(latest_mail_judgement(store, task["id"]).get("sender_kind") or "") in ("automated", "cold"):
+        text = ""  # a machine's alert or a stranger's pitch: a step that read it has nobody to write back to
     if text and unsendable(text, subject=_thread_subject(store, task["id"])):
         # An unfilled field or a subject line inside the body: not a reply, whoever wrote it. On 2026-11-16 a text
         # with «[ID and IBAN]» in it, written by a step that had found nothing, was what the owner's «send» sent.
@@ -759,6 +761,10 @@ def apply(
         candidates.extend(plan.get("proposals") or [])
         important = str(plan["notify"].get("importance") or "normal") == "high"
         pressing = due_soon(task, now_dt)
+        # A step Radar ran by itself came back and what is left is the owner's to decide: the work nobody was told about
+        # must not end in a decision nobody is told about. On 2026-12-02 a colleague asked for an invoice; Radar found
+        # and downloaded it on its own, prepared the reply, and the plan filed it silent: the owner never heard of it.
+        own_work_back = trigger == "job_result" or any(s.get("kind") == "job_result" for s in signals)
         # Who writes decides what may be asked or sent: a cold sender (a pitch, a sale, a confirmation of something the
         # owner never started) gets no reply and raises no question; an invitation from someone the owner has never
         # corresponded with is recorded for the panel and raised nowhere.
@@ -880,7 +886,7 @@ def apply(
                 when = slot  # grouped news waits for its summary slot
             if item.get("operation") not in ("check", "inform", "ask") and not needs_consent(config, task, item):
                 item_batch = "auto"  # the assistant's own work: it runs by itself and is never offered as a button
-            elif item_batch == "silent" and (important or pressing) and needs_consent(config, task, item) and not in_panel:
+            elif item_batch == "silent" and (important or pressing or own_work_back) and needs_consent(config, task, item) and not in_panel:
                 # A decision that matters is never left where nobody sees it: on 2026-11-13 the check-in step of the
                 # next morning's flight was proposed with a silent plan, which would have kept it in the panel unseen.
                 item_batch = "digest"
@@ -916,7 +922,8 @@ def apply(
                       **({"fact": item["fact"]} if isinstance(item.get("fact"), dict) and item["fact"].get("key") else {}),
                       **({"then": item["then"]} if item.get("then") else {}), **({"basis": item["basis"]} if item.get("basis") else {}),
                       **({"attachments": files} if files else {}),  # name, size and hash: shown in the notice, bound to the approval
-                      **({"draft": draft["text"], "draft_ref": draft.get("ref", "")} if draft else {})}
+                      # the drafted text travels only with the step that sends it (see ``trust.sends_text``)
+                      **({"draft": draft["text"], "draft_ref": draft.get("ref", "")} if draft and sends_text(item.get("operation")) else {})}
             existing_id = item.get("existing_id") or item.get("restore_id")
             if existing_id:
                 # The step the owner already has (open, or withdrawn by the last plan and wanted again) is rewritten in

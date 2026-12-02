@@ -511,7 +511,11 @@ def notify_job_result(store: Any, config: dict[str, Any], *, task_id: str, signa
         findings.append(f"⚠ {anomaly}")
     prose = " ".join(str(message or "").split())
     if prose:
-        payload = build_interrupt(task, [], prose if done else f"⚠️ {prose}", language=language, now_dt=now_dt, config=config)
+        # What the owner approved and did not happen is said first, by the code and by its name: the planner's prose
+        # may go straight to what comes next (2026-11-19: «the alert was verified, sending it by hand is pending»
+        # after «back up and update» had done nothing).
+        lead = "" if done or not step else t(language, "step_unverified" if status == "unknown" else "step_not_done", title=step) + " "
+        payload = build_interrupt(task, [], prose if done else f"⚠️ {lead}{prose}", language=language, now_dt=now_dt, config=config)
     else:
         payload = build_notice(task, [], language=language, message=f"{headline}\n{signal.get('snippet') or ''}".strip(), findings=findings,
                                context=thread_context(store, task["id"], config, now_dt=now_dt), now_dt=now_dt, config=config)
