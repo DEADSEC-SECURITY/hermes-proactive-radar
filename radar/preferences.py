@@ -22,6 +22,10 @@ NAME_ONLY_EFFECTS = frozenset({"silent", "digest"})
 MODEL_SCOPE_FIELDS = tuple(field for field in SCOPE_FIELDS if field != "subject_stem")
 
 
+class DuplicatePreferenceError(ValueError):
+    """An attention rule already has the requested activity, behavior and scope."""
+
+
 def sender_address(sender: Any) -> str:
     """The bare email address of a sender, lowercased: «Octopus Energy <hola@octopusenergy.example>» → «hola@octopusenergy.example».
     Preferences are scoped by address (that is what the owner means by "this sender"), so matching normalises the

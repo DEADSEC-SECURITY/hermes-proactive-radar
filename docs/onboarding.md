@@ -161,7 +161,7 @@ One hour after starting, and then every 24 h, Radar looks for patterns in the si
 
 The Hermes Desktop panel is off until you switch it on. After `hermes plugins install`, open **Capabilities → Plugins**, find Radar in the installed list and turn it on. Radar then appears in the sidebar without a restart. The plugin must also be in `plugins.enabled` for the panel's backend to mount. Use Rescan if Radar is missing from the list. If the Install card says "already installed" and the installed row is missing, you can still use `/radar status` in chat or `hermes radar tasks` on the command line.
 
-The **Tasks** tab groups work by status. Open a task for its summary and any decision that needs you. Expand **More details** for context, drafts, source evidence, and job results. The message field opens when you choose to write to Hermes. The **Attention rules** tab keeps each rule's behavior, activity, conditions, title, and edit controls visible. Instructions show two lines by default and can be expanded with the top-right control. Patterns appear below.
+The **Tasks** tab groups work by status. Open a task for its summary and any decision that needs you. Expand **More details** for context, drafts, source evidence, job results, and proposal history. The message field opens when you choose to write to Hermes. The **Attention rules** tab keeps each rule's behavior, activity, conditions, title, and edit controls visible. Instructions show two lines by default and can be expanded with the top-right control. Patterns appear below.
 
 ## 5. Check
 

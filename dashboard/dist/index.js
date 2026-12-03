@@ -56,7 +56,7 @@ const TEXT = {
     board: 'Tablero', rules: 'Reglas', empty: 'Nada en el radar.', emptyHint: 'Cuando llegue algo que merezca tu atención, aparecerá aquí.',
     error: 'El panel no se pudo cargar: ', proposals: 'Propuestas', proposal: 'propuesta', checklist: 'Pendiente',
     draft: 'Propongo responder', context: 'Correo', later: 'Recordar mañana', mute: 'No avisar más', done: 'Ya está resuelto',
-    reportChecklist: 'Lista de pasos', reportSignals: 'Fuentes', reportJobs: 'Trabajo realizado', reportError: 'No se pudo cargar la actividad.', waiting: 'en espera', executing: 'en marcha',
+    reportChecklist: 'Lista de pasos', reportSignals: 'Fuentes', reportJobs: 'Trabajo realizado', reportProposals: 'Historial de propuestas', reportError: 'No se pudo cargar la actividad.', waiting: 'en espera', executing: 'en marcha',
     due: 'Vence', jobRunning: 'trabajando', priorityHigh: 'prioridad alta',
     forget: 'Quitar', dismiss: 'Descartar', confirm: 'Confirmar', save: 'Guardar', instruction: 'Qué quieres que cambie…', sender: 'remitente (opcional)',
     effects: { silent: 'no avisar', digest: 'solo resumen', notify: 'avisar siempre', prefer: 'preferir' },
@@ -95,7 +95,7 @@ const TEXT = {
     board: 'Board', rules: 'Rules', empty: 'Nothing on the radar.', emptyHint: 'When something deserves your attention, it shows up here.',
     error: 'The panel could not load: ', proposals: 'Proposals', proposal: 'proposal', checklist: 'Pending',
     draft: 'Suggested reply', context: 'Email', later: 'Remind me tomorrow', mute: 'Stop notifying', done: 'Already resolved',
-    reportChecklist: 'Checklist', reportSignals: 'Sources', reportJobs: 'Work done', reportError: 'Activity could not be loaded.', waiting: 'waiting', executing: 'running',
+    reportChecklist: 'Checklist', reportSignals: 'Sources', reportJobs: 'Work done', reportProposals: 'Proposal history', reportError: 'Activity could not be loaded.', waiting: 'waiting', executing: 'running',
     due: 'Due', jobRunning: 'working', priorityHigh: 'high priority',
     forget: 'Remove', dismiss: 'Dismiss', confirm: 'Confirm', save: 'Save', instruction: 'What should change…', sender: 'sender (optional)',
     effects: { silent: 'never notify', digest: 'digest only', notify: 'always notify', prefer: 'prefer' },
@@ -493,16 +493,19 @@ function Proposal({ proposal, t, onFeedback }) {
 
 function ActivityDetails({ detail, t }) {
   if (!detail) return null
-  const checklist = (detail && detail.checklist) || []
-  const jobs = (detail && detail.jobs) || []
-  const signals = (detail && detail.signals) || []
-  if (!checklist.length && !jobs.length && !signals.length) return null
+  const { checklist = [], jobs = [], signals = [], history = [] } = detail
+  if (!checklist.length && !jobs.length && !signals.length && !history.length) return null
   return jsxs('div', { className: 'rd-report', children: [
       checklist.length ? jsxs('section', { children: [jsx('h3', { children: t.reportChecklist }), ...checklist.map((item, i) => jsxs('div', { className: 'rd-report-item', children: [
         jsx('b', { children: item.item }),
         jsx('div', { className: 'rd-report-meta', children: item.status || '' }),
         item.note ? jsx('p', { children: item.note }) : null,
       ] }, i))] }) : null,
+      history.length ? jsxs('section', { children: [jsx('h3', { children: t.reportProposals }), ...history.map((proposal) => jsxs('div', { className: 'rd-report-item', children: [
+        jsx('b', { children: proposal.title }),
+        jsx('div', { className: 'rd-report-meta', children: proposal.status }),
+        proposal.reason ? jsx('p', { children: proposal.reason }) : null,
+      ] }, proposal.id))] }) : null,
       jobs.length ? jsxs('section', { children: [jsx('h3', { children: t.reportJobs }), ...jobs.map((job, i) => jsxs('div', { className: 'rd-report-item', children: [
         jsx('b', { children: job.kind || t.reportJobs }),
         jsx('div', { className: 'rd-report-meta', children: job.status || '' }),
@@ -551,7 +554,7 @@ function Focus({ task, kind, t, language, onClose, onFeedback, onDismiss }) {
   const artifact = artifactRows(task)
   const hasContext = task.context && (task.context.sender || task.context.excerpt)
   const draft = task.draft && !proposals.some((p) => p.draft) ? task.draft : ''
-  const hasActivity = fullDetail && ((fullDetail.checklist || []).length || (fullDetail.jobs || []).length || (fullDetail.signals || []).length)
+  const hasActivity = fullDetail && ['checklist', 'jobs', 'signals', 'history'].some((key) => fullDetail[key]?.length)
   const hasDetails = artifact.length || (!proposals.length && hasContext) || (task.entities && task.entities.pr) || draft || hasActivity || detailError
   useEffect(() => {
     let alive = true
@@ -690,7 +693,7 @@ function Preferences({ preferences, t, onFeedback }) {
       if (!row.value.trim() || scope[row.field]) { setError(t.rulesConditionError); return }
       scope[row.field] = row.value.trim()
     }
-    if (!editing && preferences.some((p) => p.effect === effect && (p.dimension || 'notification') === dimension &&
+    if (preferences.some((p) => p.id !== editing?.id && p.effect === effect && (p.dimension || 'notification') === dimension &&
       JSON.stringify(Object.entries(p.scope || {}).sort()) === JSON.stringify(Object.entries(scope).sort()))) { setError(t.rulesDuplicate); return }
     setBusy(true); setError('')
     try {

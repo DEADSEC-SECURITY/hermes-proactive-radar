@@ -55,6 +55,9 @@ def test_board_detail_respond_and_preferences_through_the_panel_api(store, tmp_p
     assert review["outcome"] == "review" and "Hi Hans" in review["detail"] and store.get_proposal("p1")["status"] == "pending"
     declined = client.post("/api/plugins/hermes-proactive-radar/proposals/p1/respond", json={"option": "no"}).json()
     assert declined["outcome"] == "declined" and store.get_proposal("p1")["status"] == "declined"
+    detail = client.get("/api/plugins/hermes-proactive-radar/tasks/t1").json()
+    assert detail["proposals"] == []
+    assert [(p["title"], p["status"], p["reason"]) for p in detail["history"]] == [("Enviar la respuesta", "declined", "Lista")]
     audit = store.list_audit(subject_id="p1")[0]
     assert (audit.get("metadata") or audit.get("metadata_redacted") or {}).get("channel") == "desktop"
     # Task actions, preferences and pattern dismissal.
@@ -127,6 +130,31 @@ def test_edit_preference_revises_title_effect_scope_and_instruction_with_version
     assert without_title["title"] == "Important newsletter mail"
     assert client.put(f"{base}/{created['id']}", json={"instruction": "stale", "effect": "silent", "expected_version": created["version"]}).status_code == 409
     assert client.put(f"{base}/missing", json={"instruction": "missing", "effect": "silent", "expected_version": 1}).status_code == 404
+
+
+def test_rule_scope_can_be_reused_after_edit_without_replacing_the_edited_rule(store, tmp_path, monkeypatch):
+    from radar.delivery.learn import preference_from_fields, store_preference
+
+    client, _ = _client(monkeypatch, store, active_config(), tmp_path)
+    base = "/api/plugins/hermes-proactive-radar/preferences"
+    alice = {"title": "Alice", "instruction": "Summarize Alice's mail", "effect": "digest", "scope": {"sender": "alice@example.test"}}
+    bob = {**alice, "title": "Bob", "instruction": "Summarize Bob's mail", "scope": {"sender": "bob@example.test"}}
+    original = client.post(base, json=alice).json()["saved"]
+    revised = client.put(f"{base}/{original['id']}", json={**bob, "expected_version": original["version"]}).json()["saved"]
+    assert revised["id"] == original["id"]
+    assert client.post(base, json=bob).status_code == 409
+
+    recreated = client.post(base, json=alice).json()["saved"]
+    assert recreated["id"] != revised["id"]
+    assert client.put(f"{base}/{recreated['id']}", json={**bob, "expected_version": recreated["version"]}).status_code == 409
+    assert {rule["id"]: rule["scope"] for rule in store.list_preferences(active_only=True)} == {
+        revised["id"]: bob["scope"], recreated["id"]: alice["scope"],
+    }
+
+    # A rule learned through chat resolves to the current match too, including when the
+    # matching rule has a stable ID originally derived from a different scope.
+    learned = store_preference(store, preference_from_fields(bob), origin="explicit", now_dt=NOW)
+    assert (learned["id"], learned["version"], learned["title"]) == (revised["id"], revised["version"] + 1, "Bob")
 
 
 def test_batch_action_marks_several_tasks_at_once(store, tmp_path, monkeypatch):

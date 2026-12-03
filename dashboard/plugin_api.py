@@ -30,7 +30,7 @@ from radar.delivery.notice import DRAFT_INLINE  # noqa: E402
 from radar.delivery.responses import OPEN_PROPOSAL, act_on_task, respond_to_proposal, review_detail  # noqa: E402
 from radar.jobs.service import start_or_wait  # noqa: E402
 from radar.models import TASK_TERMINAL  # noqa: E402
-from radar.preferences import new_preference  # noqa: E402
+from radar.preferences import DuplicatePreferenceError, new_preference  # noqa: E402
 from radar.patterns import describe as describe_pattern, dismiss as dismiss_pattern  # noqa: E402
 from radar.redact import redact  # noqa: E402
 from uuid import uuid4  # noqa: E402
@@ -370,7 +370,10 @@ def add_preference(body: PreferenceBody) -> dict[str, Any]:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     now_dt = _now()
-    record = store_preference(store, data, origin="explicit", now_dt=now_dt, feedback_ref="desktop")
+    try:
+        record = store_preference(store, data, origin="explicit", now_dt=now_dt, feedback_ref="desktop", create_only=True)
+    except DuplicatePreferenceError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     if record.get("effect") == "silent" and (record.get("scope") or {}).get("sender") and (record.get("scope") or {}).get("subject_stem"):
         from radar.delivery.infer import after_silence
 
@@ -400,7 +403,10 @@ def edit_preference(preference_id: str, body: PreferenceEditBody) -> dict[str, A
                             scope=data["scope"], effect=data["effect"], exceptions=tuple(data["exceptions"]), origin="explicit",
                             title=data["title"])
     try:
-        version = store.save_preference(record, expected_version=body.expected_version, now=_iso(_now()), feedback_ref="desktop")
+        version = store.save_preference(record, expected_version=body.expected_version, now=_iso(_now()), feedback_ref="desktop",
+                                        reject_duplicate=True)
+    except DuplicatePreferenceError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
         if "stale preference version" in str(exc):
             raise HTTPException(status_code=409, detail="preference changed; refresh and try again") from exc
