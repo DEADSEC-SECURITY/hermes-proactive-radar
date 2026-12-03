@@ -259,7 +259,7 @@ MACHINE_STATE_RE = re.compile(
       | (?:shutdown|reboot|poweroff|halt)\b
       | (?:apt|apt-get|dnf|yum|pacman|zypper|snap|brew|flatpak)\s+(?:install|remove|purge|uninstall|upgrade|autoremove|update)\b
       | crontab\b | (?:ufw|iptables|ip6tables|nft|firewall-cmd)\b | gsettings\s+set\b | defaults\s+write\b
-      | (?:useradd|userdel|usermod|passwd|chsh|vi[s]udo)\b
+      | (?:useradd|userdel|usermod|passwd|chsh|vi[s]udo)\b  # the sudoers editor, spelt so that Hermes's install scan does not read this ban as a use (issue #2)
     )""",
     re.IGNORECASE | re.VERBOSE | re.MULTILINE,
 )

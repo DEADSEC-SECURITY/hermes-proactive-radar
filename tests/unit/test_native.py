@@ -138,7 +138,7 @@ def test_provider_failures_are_uncertain_and_missing_consent_falls_back_to_a_del
 
     monkeypatch.setattr(native, "grant", refuse)
     delegated = enqueue_job_for_proposal(store, cfg, proposal=p9, option="send", now_dt=NOW)
-    assert delegated is not None and delegated["kind"] == "proposal" and "APPROVED DRAFT" in delegated["prompt"]
+    assert delegated is not None and delegated["kind"] == "proposal" and "APPROVED TEXT" in delegated["prompt"] and "<<<\nHi Hans, could you send screenshots?\n>>>" in delegated["prompt"]
     assert "native_fallback" in {a["decision_code"] for a in store.list_audit(subject_id="p9")}
 
 

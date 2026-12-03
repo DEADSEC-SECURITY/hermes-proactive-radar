@@ -177,7 +177,7 @@ def enqueue_job_for_proposal(
         return None
     store.settle_budget(bucket_start=day, resource_key="jobs", units=1, consumed=True, now=now, bucket="jobs")
     signals = store.signals_for_task(task_id, limit=5)
-    facts = store.list_facts(limit=40)
+    facts = store.facts_in_context()
     workdir = workdir_for(config, task)
     grant = None if auto else _grant(proposal, option, now)
     job_id = str(uuid4())
@@ -406,6 +406,14 @@ def _attempts(store: Any, job: dict[str, Any]) -> int:
     return sum(1 for j in store.list_jobs(task_id=job.get("task_id"), limit=200) if j.get("proposal_id") == job.get("proposal_id"))
 
 
+def step_status(status: str, *, action_class: str, anomaly: str, effects: list[Any]) -> str:
+    """How the step ended, as opposed to how the run ended: a run that succeeded but was cut short, or an external
+    one that changed nothing, is a step that failed."""
+    if status != "succeeded":
+        return status
+    return "failed" if anomaly or (action_class == "external" and not effects) else "succeeded"
+
+
 def _settle(store: Any, config: dict[str, Any], *, job: dict[str, Any], status: str, outcome: JobOutcome, now_dt: datetime) -> bool:
     """The step and the pipeline after a job ended: a cancelled job's step waits to start again (no signal); any
     other end settles the step and emits the ``job_result`` signal."""
@@ -423,9 +431,15 @@ def _settle(store: Any, config: dict[str, Any], *, job: dict[str, Any], status: 
             metadata={"reason": "interrupted", "job_id": job["id"]}, now=now,
         )
         return False
+    result = outcome.result or {}
+    # A run that ended cleanly is not a step done: the child may say what stopped it (a login wall, a tool it was
+    # refused, no turns left), or an external step may report nothing changed. On 2026-11-19 «back up and update the
+    # plugins» did neither and was filed as succeeded: the owner was never told it had not happened.
+    status = step_status(status, action_class=str(job.get("action_class") or "read"), anomaly=str(result.get("anomaly") or outcome.error or ""),
+                         effects=list(result.get("effects") or []))
     if proposal_id:
         try:
-            store.set_proposal_status(proposal_id, "succeeded" if status == "succeeded" else "unknown" if status == "unknown" else "failed", now)
+            store.set_proposal_status(proposal_id, status if status in ("succeeded", "unknown") else "failed", now)
         except (ValueError, RuntimeError, KeyError):
             pass
     task_id = job.get("task_id")

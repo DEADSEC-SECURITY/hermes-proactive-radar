@@ -227,17 +227,62 @@ def test_final_json_survives_fences_and_stripped_braces():
     assert extract_final_json("nada que parsear") is None
 
 
-def test_job_prompt_carries_the_approved_draft_verbatim():
+def test_a_job_is_told_only_the_step_the_owner_read_never_a_mail_to_send():
+    """2026-11-19: the owner pressed «Hacer copia y actualizar» on a web.act step. A reply a read step had drafted
+    rode on its params, so the job's prompt said APPROVED DRAFT, send it; the firewall refused the send and the step
+    the owner had approved was never tried."""
     from radar.jobs.prompts import build_job_prompt
 
-    task = {"kind": "work_item", "title": "Bug", "summary": "", "checklist": [], "entities": {}}
-    proposal = {"title": "Enviar la solicitud", "reason_text": "", "operation_id": "gmail.reply",
-                "params": {"draft": "Hi Hans,\n\nCould you send screenshots?", "draft_ref": "Draft ID: r123"},
-                "options": [{"id": "do_it", "label": "Enviar borrador"}], "response": {"actor": "telegram:7", "channel": "telegram"}, "responded_at": "2026-10-19T10:00:00Z"}
-    prompt = build_job_prompt(task=task, proposal=proposal, option="do_it", action_class="external", signals=[], facts=[], owner={"language": "es"},
-                              workdir=None, grant={"option": "do_it", "label": "Enviar borrador", "at": "2026-10-19T10:00:00Z", "actor": "telegram:7", "channel": "telegram"})
-    assert "APPROVED DRAFT" in prompt and "Could you send screenshots?" in prompt and "Draft reference: Draft ID: r123" in prompt
-    assert "send that draft" in prompt and "```json" in prompt
+    draft = "Hola: hoy hemos recibido un aviso. ¿Hacemos copia completa?"
+    task = {"kind": "check", "title": "Vulnerabilidad en un plugin", "summary": "", "checklist": [], "entities": {"url": "https://site.example/wp-admin", "draft": {"text": draft, "ref": ""}}}
+    proposal = {"title": "Hacer copia completa y actualizar plugins", "reason_text": "", "operation_id": "web.act",
+                "params": {"draft": draft, "draft_ref": "Draft ID: r123"},  # a row written before the fix
+                "options": [{"id": "hacer_copia_actualizar", "label": "Hacer copia y actualizar"}]}
+    grant = {"option": "hacer_copia_actualizar", "label": "Hacer copia y actualizar", "at": "2026-11-19T12:00:03Z", "actor": "telegram:7", "channel": "telegram"}
+    for action_class in ("external", "read", "local"):
+        prompt = build_job_prompt(task=task, proposal=proposal, option="hacer_copia_actualizar", action_class=action_class, signals=[], facts=[],
+                                  owner={"language": "es"}, workdir=None, grant=grant)
+        assert "APPROVED" not in prompt.replace("OWNER APPROVAL", "") and draft not in prompt and "r123" not in prompt
+        assert "send it" not in prompt and "send that draft" not in prompt and "https://site.example/wp-admin" in prompt
+    external = build_job_prompt(task=task, proposal=proposal, option="hacer_copia_actualizar", action_class="external", signals=[], facts=[],
+                                owner={"language": "es"}, workdir=None, grant=grant)
+    assert "exactly as its title above states it" in external and "no mail, no message" in external and "do nothing in its place" in external
+    # A step that does send a text (a comment whose consent could not be bound natively) carries it, once approved.
+    comment = {**proposal, "title": "Comentar en el PR", "operation_id": "github.comment"}
+    assert f"<<<\n{draft}\n>>>" in build_job_prompt(task=task, proposal=comment, option="do", action_class="external", signals=[], facts=[],
+                                                     owner={"language": "es"}, workdir=None, grant=grant)
+    assert draft not in build_job_prompt(task=task, proposal=comment, option="do", action_class="external", signals=[], facts=[],
+                                         owner={"language": "es"}, workdir=None, grant=None)
+
+
+def test_a_step_that_ran_but_did_not_do_its_work_is_filed_as_failed_and_the_planner_is_told(store):
+    """2026-11-19: the job behind «Hacer copia completa y actualizar plugins» was refused the one thing it tried, said so
+    in its summary and anomaly, and was filed as succeeded: the notice spoke of «envío manual pendiente» and the next
+    plan asked again for the approval the owner had already given."""
+    from radar.jobs.service import step_status
+    from radar.pipeline.process import _synthetic_extract_from_job, fell_short
+    from radar.prompts import PLAN_PROMPT, RESULT_FORMAT
+
+    assert step_status("succeeded", action_class="external", anomaly="", effects=[]) == "failed"  # nothing changed: not done
+    assert step_status("succeeded", action_class="external", anomaly="", effects=["plugin updated"]) == "succeeded"
+    assert step_status("succeeded", action_class="read", anomaly="login wall", effects=[]) == "failed"
+    assert step_status("succeeded", action_class="read", anomaly="", effects=[]) == "succeeded"
+    assert step_status("unknown", action_class="external", anomaly="exit 1", effects=[]) == "unknown"  # may have acted: stays uncertain
+    cfg = config()
+    claimed = _running_step(store, cfg)
+    result = {"summary": "No se completó el paso: el acceso a wp-admin pide credenciales.", "findings": ["alerta confirmada"], "effects": [],
+              "anomaly": "login wall: wp-admin requiere autenticación"}
+    signal = record_job_outcome(store, cfg, job=claimed, outcome=JobOutcome("succeeded", summary=result["summary"], result=result), now_dt=NOW)
+    assert store.get_proposal("p1")["status"] == "failed"
+    [stored] = [s for s in store.list_signals(limit=10) if s["kind"] == "job_result"]
+    assert stored["meta"]["status"] == "failed" and stored["title"] == "[failed] Investigar" and fell_short(stored) and signal
+    job = _synthetic_extract_from_job(stored, store.get_task("t1"))["job"]
+    assert job["fell_short"] is True and job["step"] == "Investigar" and job["anomaly"].startswith("login wall") and job["findings"] == ["alerta confirmada"]
+    flat = " ".join(PLAN_PROMPT.split())
+    for phrase in ("bundle.job.fell_short is true the step was NOT done", "An approval the owner already gave stays given",
+                   "Every step does only what its title says"):
+        assert phrase in flat, phrase
+    assert "never a reply to an automated sender" in " ".join(RESULT_FORMAT.split())
 
 
 def _running_step(store, cfg, now="2026-10-19T10:00:00Z", lease="2026-10-19T10:07:00Z", auto=True):
@@ -377,7 +422,8 @@ def test_the_result_of_an_approved_step_is_told_in_the_planners_prose_not_as_a_b
     assert notify_job_result(store, cfg, task_id="t10", signal=signal, now_dt=NOW, message=said)
     [row] = [r for r in store.list_outbox(limit=10) if r.get("task_id") == "t10"]
     text = row["payload"]["text"]
-    assert text == "⚠️ No pude cancelar el Starter: el acceso falló y no hay credencial guardada. Reintentaré con el código por correo."
+    # It opens with the step that did not happen, by its name, whatever the prose goes on to say.
+    assert text == "⚠️ No he podido hacer «Cancelar Starter antes del 11 dic». No pude cancelar el Starter: el acceso falló y no hay credencial guardada. Reintentaré con el código por correo."
     assert row["payload"]["urgent"] is True and row["payload"]["exempt"] is True and row["payload"]["buttons"]  # still urgent, still answerable
     # A step that did its work carries no warning mark.
     done = {**signal, "id": "sig11", "meta": {**signal["meta"], "job_id": "j11", "anomaly": "", "effects": ["suscripción cancelada"]}}

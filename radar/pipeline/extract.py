@@ -63,7 +63,7 @@ def build_input(
     payload = {
         "now": now,
         "owner": {"timezone": owner.get("timezone", "UTC"), "language": owner.get("language", "es")},
-        "facts": [{"key": f.get("key"), "value": f.get("value")} for f in facts[:40]],
+        "facts": [{"key": f.get("key"), "value": f.get("value")} for f in facts],
         "open_tasks": [
             {"id": t.get("id"), "kind": t.get("kind"), "title": t.get("title"), "status": t.get("status")}
             for t in open_tasks[:30]

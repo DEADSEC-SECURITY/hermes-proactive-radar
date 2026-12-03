@@ -76,7 +76,9 @@ def _synthetic_extract_from_job(signal: dict[str, Any], task: dict[str, Any]) ->
         "reason": "job_result", "urgency": "low" if failed else "medium", "impact": "low", "risk_flags": [],
         "entities": {}, "expectations": [], "facts_learned": [], "proposed_reply": meta.get("proposed_reply", ""),
         "keep_full_content": False, "needs_thread": False,
-        "job": {"status": meta.get("status"), "findings": meta.get("findings", []), "refs": meta.get("refs", []),
+        "job": {"status": meta.get("status"), "step": " ".join(str(signal.get("title") or "").split("] ", 1)[-1].split()),
+                "fell_short": fell_short(signal), "anomaly": meta.get("anomaly", ""),
+                "findings": meta.get("findings", []), "refs": meta.get("refs", []),
                 "next_steps": meta.get("next_steps", []), "effects": meta.get("effects", []),
                 "branch": meta.get("branch", ""), "repo": meta.get("repo", ""), "pr": meta.get("pr", ""), "base": meta.get("base", ""),
                 "approval_pending": bool(meta.get("approval_pending"))},
@@ -104,7 +106,7 @@ def _synthetic_extract_from_reply(signal: dict[str, Any], task: dict[str, Any]) 
         "urgency": "medium", "impact": "medium", "risk_flags": [],
         "entities": {}, "expectations": [], "facts_learned": [], "proposed_reply": "",
         "keep_full_content": False, "needs_thread": False,
-        "owner_answer": {"question": meta.get("question", ""), "answer": meta.get("answer", ""), "fact": meta.get("fact") or {}},
+        "owner_answer": {"question": meta.get("question", ""), "answer": meta.get("answer", ""), "words": meta.get("words", ""), "fact": meta.get("fact") or {}},
     }
 
 
@@ -316,7 +318,7 @@ async def process_bundle(rt: Any, bundle: dict[str, Any], now_dt: datetime) -> d
         store.finish_signals(kept, status="error", reason="too_many_attempts", now=now)
         summary["error"] = "too_many_attempts"
         return summary
-    facts = store.list_facts(limit=40)
+    facts = store.facts_in_context()
     recall_job = asyncio.ensure_future(recall_context(rt, None, kept, existing_task))  # runs while the model extracts
     try:
         if existing_task is not None:
@@ -650,7 +652,7 @@ async def review_task(rt: Any, task: dict[str, Any], now_dt: datetime) -> dict[s
         summary["skipped"] = "session_active"
         return summary
     preferences = store.list_preferences(active_only=True)
-    facts = store.list_facts(limit=40)
+    facts = store.facts_in_context()
     signals = store.signals_for_task(task["id"], limit=5)
     task = task_context(store, task)
     recalled = await recall_context(rt, None, signals, task)

@@ -7,6 +7,7 @@ from typing import Any
 from ..i18n import language_name
 from .mark import JOB_PROMPT_OPENER, mark_line
 from ..prompts import RULES, PLAYBOOK, FIND_OUT, RESULT_FORMAT
+from ..trust import sends_text
 
 def _origin(fact: dict[str, Any]) -> str:
     provenance = fact.get("provenance") if isinstance(fact.get("provenance"), dict) else {}
@@ -35,7 +36,9 @@ def build_job_prompt(
     checklist = [c for c in task.get("checklist") or [] if isinstance(c, dict)]
     if checklist:
         lines.append("Checklist: " + "; ".join(f"{c.get('item')} [{c.get('status')}]" for c in checklist[:12]))
-    entities = task.get("entities") or {}
+    # A text drafted earlier for this task is the business of the step that sends it and of no other: in front of
+    # any other job it reads as something to send.
+    entities = {k: v for k, v in (task.get("entities") or {}).items() if k != "draft"}
     if entities:
         lines.append("Known entities: " + json.dumps(entities, ensure_ascii=False)[:1500])
     if proposal:
@@ -58,20 +61,21 @@ def build_job_prompt(
             lines.append(f"Owner's note: {grant['note']}")
         if action_class == "external":
             lines.append(
+                "The approval covers the step exactly as its title above states it, which is all the owner was shown. "
                 "Carry out that action now, verify it by reading the result back, and list every change you made "
-                "in \"effects\". Do nothing else with external effects."
+                "in \"effects\". Do nothing else with external effects: no mail, no message, no other action, even "
+                "when it looks like the natural next move. If the step cannot be done as titled, do nothing in its "
+                "place: stop and say what blocked it."
             )
     draft = str((proposal or {}).get("params", {}).get("draft") or "")
-    if draft:
+    if draft and action_class == "external" and grant and sends_text((proposal or {}).get("operation_id")):
+        # Only a step that sends a text carries one, and only once the owner approved it: mail goes through the native
+        # handler and never reaches this prompt (see ``job_block_reason``); a comment may, when its consent could not
+        # be bound natively.
         ref = str((proposal or {}).get("params", {}).get("draft_ref") or "")
-        lines.extend(["", "APPROVED DRAFT (the owner has read this text; send it exactly as it is, do not rewrite it):", "<<<", draft, ">>>"])
+        lines.extend(["", "APPROVED TEXT (the owner has read it; it is what this step delivers, exactly as it is, do not rewrite it):", "<<<", draft, ">>>"])
         if ref:
             lines.append(f"Draft reference: {ref}")
-        if action_class == "external":
-            lines.append(
-                "If the mail tools can send the saved draft by its id, send that draft; otherwise reply in the original "
-                "thread with exactly this text. Then confirm it appears in the sent mail."
-            )
     if signals:
         lines.append("")
         lines.append("EVIDENCE (most recent first):")
