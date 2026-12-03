@@ -1248,20 +1248,6 @@ class Store:
         ).fetchone()
         return self._decode(row)
 
-    def outbox_by_reply_code(self, code: str) -> dict[str, Any] | None:
-        """Resolve an explicit SMS answer code only when exactly one sent notice owns it."""
-        if not re.fullmatch(r"R[0-9a-f]{12}", code):
-            return None
-        rows = self.db.execute(
-            """SELECT o.* FROM outbox o JOIN destinations d
-                 ON d.profile_key=o.profile_key AND d.owner_id=o.owner_id AND d.id=o.destination_id
-               WHERE o.profile_key=? AND o.owner_id=? AND o.status='sent' AND d.platform='sms'
-                 AND o.kind IN ('notice', 'digest', 'detail')
-                 AND json_extract(o.payload_json, '$.reply_code')=? LIMIT 2""",
-            (*self._scope_values, code),
-        ).fetchall()
-        return self._decode(rows[0]) if len(rows) == 1 else None
-
     def get_outbox(self, outbox_id: str) -> dict[str, Any]:
         row = self.db.execute(
             "SELECT * FROM outbox WHERE profile_key=? AND owner_id=? AND id=?",

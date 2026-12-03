@@ -5,7 +5,6 @@ how loudly a signal is surfaced (silent, digest, notify, prefer).
 """
 from __future__ import annotations
 
-import re
 from typing import Any
 
 FIELDS = frozenset({"id", "dimension", "scope", "effect", "exceptions", "instruction", "origin", "status"})
@@ -13,7 +12,7 @@ DIMENSIONS = frozenset({"notification", "investigation", "response"})
 EFFECTS = frozenset({"silent", "digest", "notify", "prefer"})
 ORIGINS = frozenset({"explicit", "inferred", "imported"})
 STATUSES = frozenset({"active", "candidate", "disabled"})
-SCOPE_FIELDS = ("account", "sender", "sender_name", "message_type", "project", "kind", "source_kind", "repo", "subject_stem", "topic")
+SCOPE_FIELDS = ("account", "sender", "sender_name", "message_type", "project", "kind", "source_kind", "repo", "subject_stem")
 # Who writes, not from where: a display name is chosen by whoever writes the mail, so only a rule that stays quiet can
 # trust one. A name scoped notify or prefer would let anyone raise their own mail by writing that name, so it needs the
 # address beside it; silent and digest can stand on the name alone.
@@ -79,29 +78,6 @@ def subject_stem(subject: Any) -> str:
     text = re.sub(r"[#\d][\w./-]*", " ", text)
     words = [w for w in re.split(r"[^\wáéíóúüñ]+", text) if w]
     return " ".join(words[:5])
-
-
-_FAILED_RUN = re.compile(r"\b(?:failed|failure|errored|failing)\b", re.I)
-_RUN = re.compile(r"\b(?:run|runs|workflow|pipeline|build|job)\b", re.I)
-
-
-def topic_of_signal(signal: dict[str, Any]) -> str:
-    """Recognize automated failed-run notices without silencing other mail from the same sender."""
-    kind = str(signal.get("kind") or "")
-    meta = signal.get("meta") or {}
-    title = str(meta.get("subject") or signal.get("title") or "")
-    failed_run = bool(_FAILED_RUN.search(title) and _RUN.search(title))
-    if kind == "github" and meta.get("event_type") == "workflow_run":
-        return "failed_run" if meta.get("conclusion") in {"failure", "timed_out", "startup_failure"} or failed_run else ""
-    if kind == "job_result":
-        return "failed_run" if failed_run else ""
-    if kind != "email" or not failed_run:
-        return ""
-    sender = sender_address(meta.get("sender"))
-    automated = "noreply-sender" in (meta.get("automation") or [])
-    if automated or sender.endswith("@github.com") or sender.endswith(".github.com"):
-        return "failed_run"
-    return ""
 
 
 def validate_preference(data: Any) -> dict[str, Any]:

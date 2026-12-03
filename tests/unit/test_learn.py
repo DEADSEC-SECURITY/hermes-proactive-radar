@@ -8,7 +8,6 @@ from radar.delivery.learn import fallback_preference, forget_preference, learn_f
 from radar.delivery.telegram_ui import command_text
 from radar.pipeline.attention import resolve
 from radar.pipeline.triage import triage_signal
-from radar.preferences import topic_of_signal
 from radar.prompts import PREFERENCE_PROMPT
 from radar.runtime import Runtime
 
@@ -25,44 +24,6 @@ def _seed(store):
 
 def _signal(sender="GitHub <ci@github.example>", kind="email"):
     return {"id": "x", "kind": kind, "title": "[CI] build failed", "snippet": "", "meta": {"sender": sender, "account": "me@example.org", "source_kind": "gmail"}}
-
-
-def test_sms_failed_run_preference_only_silences_automated_failures(store):
-    failed = {"kind": "email", "title": "Run failed: Apollo site security", "snippet": "",
-              "meta": {"sender": "GitHub <notifications@github.com>", "account": "me@example.org",
-                       "source_kind": "gmail", "automation": ["noreply-sender"]}}
-    passed = {**failed, "title": "Run succeeded: Apollo site security"}
-    human = {**failed, "meta": {**failed["meta"], "sender": "colleague@example.org", "automation": []}}
-    unrelated = {**failed, "title": "New comment on Apollo site security"}
-    assert topic_of_signal(failed) == "failed_run"
-    assert all(not topic_of_signal(item) for item in (passed, human, unrelated))
-    assert topic_of_signal({"kind": "github", "title": "Build 42", "meta": {
-        "event_type": "workflow_run", "conclusion": "failure"}}) == "failed_run"
-    assert not topic_of_signal({"kind": "github", "title": "Build 42", "meta": {
-        "event_type": "workflow_run", "conclusion": "success"}})
-    context = {"sender": "notifications@github.com", "kind": "check", "topic": "failed_run"}
-    data = fallback_preference("No need to notify me about failed runs", context)
-    assert data["effect"] == "silent" and data["scope"] == {"topic": "failed_run"}
-    preference = store_preference(store, data, origin="explicit", now_dt=NOW)
-    active = store.list_preferences(active_only=True)
-    assert triage_signal(failed, active).keep is False
-    assert all(triage_signal(item, active).keep for item in (passed, human, unrelated))
-    assert preference["scope"] == {"topic": "failed_run"}
-    store.add_source(source_id="src", kind="gmail", account_ref="a", resource_scope={}, retention_days=30, now=NOW_S)
-    store.create_task(task_id="failed-task", kind="check", title=failed["title"], summary="", entities={},
-                      expectations=[], checklist=[], now=NOW_S)
-    store.add_signal(signal_id="failed-signal", source_id="src", kind="email", occurred_at=NOW_S,
-                     external_ref="m1", group_key="g1", title=failed["title"], snippet="",
-                     meta=failed["meta"], fingerprint="failed-fingerprint", now=NOW_S)
-    store.link_task_signal("failed-task", "failed-signal", "origin", NOW_S)
-    wrong = {"applies": True, "dimension": "notification", "effect": "silent",
-             "scope": {"sender": "notifications@github.com"}, "exceptions": [], "instruction": "Silence all GitHub mail"}
-    cfg = active_config()
-    rt = Runtime(FakeContext(cfg, llm=FakeLlm({"radar.preference": [wrong]})), store, cfg, worker_id="w", clock=lambda: NOW)
-    learned = asyncio.run(learn_preference(rt, text="No need to notify me about failed runs",
-                                           task_id="failed-task", actor="sms:u7", now_dt=NOW))
-    assert learned["preference"]["scope"] == {"topic": "failed_run"}
-    assert learned["preference"]["version"] == 2
 
 
 def test_model_interprets_the_reply_stores_a_scoped_preference_and_triage_applies_it(store):

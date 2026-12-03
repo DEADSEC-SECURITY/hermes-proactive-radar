@@ -663,11 +663,6 @@ class Scheduler:
                     continue
             try:
                 destination = self.store.destination(row["destination_id"])
-                if row["platform"] == "sms" and row.get("kind") in ("notice", "digest"):
-                    payload = dict(payload)
-                    payload["reply_code"] = "R" + row["id"].replace("-", "")[:12]
-                    row["payload"] = self.store.update_outbox_payload(
-                        row["id"], fencing_token=row["fencing_token"], payload=payload, now=iso(self.clock()))
                 receipt = await self.transports.send(row["platform"], destination, payload)
                 self.store.finish_outbox(
                     row["id"], fencing_token=row["fencing_token"], success=True,

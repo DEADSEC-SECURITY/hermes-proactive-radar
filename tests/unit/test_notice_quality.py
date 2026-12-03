@@ -63,41 +63,6 @@ def test_a_review_of_a_chat_task_with_nothing_new_leaves_its_question_in_the_pan
     assert audit["metadata_redacted"]["panel"] == "chat_nothing_new"
 
 
-def test_a_read_result_question_needing_the_owner_reaches_the_sms_digest(store):
-    cfg = config()
-    _task(store, chat=False)
-    plan = _plan(notify={"disposition": "silent", "urgency": "today", "importance": "normal", "reason": "wait for owner"})
-    act.apply(store, cfg, signals=[], extract={}, plan=plan, now_dt=NOW, preferences=[],
-              existing_task=store.get_task("t"), trigger="job_result")
-    assert _batches(store) == {ASK["title"]: "digest"}
-
-
-def test_a_read_result_promotes_an_existing_silent_email_question(store):
-    cfg = config()
-    _task(store, chat=False)
-    plan = _plan(notify={"disposition": "silent", "urgency": "today", "importance": "normal", "reason": "wait for owner"})
-    _apply(store, cfg, plan)
-    assert _batches(store) == {ASK["title"]: "silent"}
-    act.apply(store, cfg, signals=[], extract={}, plan=plan, now_dt=NOW + timedelta(minutes=1), preferences=[],
-              existing_task=store.get_task("t"), trigger="job_result")
-    assert _batches(store) == {ASK["title"]: "digest"}
-
-
-def test_browser_review_request_does_not_close_the_email_task_or_offer_another_reply(store):
-    cfg = config()
-    _task(store, chat=False)
-    reply = {"title": "Send reply", "rationale": "", "action_class": "external", "operation": "gmail.reply",
-             "basis": "findings", "when": "", "urgency": "normal",
-             "options": [{"id": "send", "label": "Send"}, {"id": "no", "label": "No"}]}
-    plan = _plan(proposals=(reply,), notify={"disposition": "silent", "urgency": "today",
-                                              "importance": "normal", "reason": "review pending"})
-    plan["task_match"]["decision"] = "completes"
-    result = act.apply(store, cfg, signals=[], extract={"job": {"approval_pending": True}}, plan=plan,
-                       now_dt=NOW, preferences=[], existing_task=store.get_task("t"), trigger="job_result", owner_followup=True)
-    assert result.task_id == "t" and store.get_task("t")["status"] == "needs_user"
-    assert store.list_proposals(task_id="t") == []
-
-
 def test_the_result_of_a_step_is_something_new_and_reaches_the_owner_in_the_reminder(store):
     cfg = config()
     _task(store)

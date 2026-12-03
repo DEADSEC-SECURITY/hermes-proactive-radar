@@ -372,24 +372,6 @@ def test_a_step_cut_short_is_named_and_told_to_the_owner_who_approved_it(store):
     assert "No se pudo completar el paso que autorizaste" in text and "out of turns" in text and row["payload"]["urgent"] is True
 
 
-def test_browser_review_link_says_no_email_has_been_sent(store):
-    from conftest import active_config, verify_destination
-    from radar.delivery.dispatch import notify_job_result
-
-    cfg = active_config(owner={"language": "en", "timezone": "America/New_York"})
-    verify_destination(store)
-    store.create_task(task_id="reply-review", kind="work_item", title="Reply to colleague", summary="",
-                      entities={}, expectations=[], checklist=[], now="2026-10-19T10:00:00Z")
-    signal = {"id": "review-result", "kind": "job_result", "title": "Reply prepared", "snippet": "",
-              "meta": {"status": "succeeded", "job_id": "review-job", "action_class": "external",
-                       "approval_pending": True, "refs": ["https://review.example.test/action"]}}
-    assert notify_job_result(store, cfg, task_id="reply-review", signal=signal, now_dt=NOW)
-    [row] = [r for r in store.list_outbox(limit=10) if r.get("task_id") == "reply-review"]
-    assert "No email has been sent" in row["payload"]["text"]
-    assert "https://review.example.test/action" in row["payload"]["text"]
-    assert row["payload"]["urgent"] is True
-
-
 def test_a_finished_jobs_session_is_archived_through_the_host_and_never_blocks_the_outcome():
     from radar.jobs.service import archive_job_session
 

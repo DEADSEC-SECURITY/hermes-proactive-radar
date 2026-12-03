@@ -22,7 +22,7 @@ OPEN_PROPOSAL = ("pending", "sent", "snoozed")
 _TAGS = re.compile(r"<[^>]+>")
 
 _EDIT = re.compile(r"m[áa]s breve|m[áa]s corto|cambia|corrige|reescribe|edita|shorter|rewrite|change it|edit")
-_PREF = re.compile(r"no me avises|no avisar|siempre|todos los|estas alertas|nunca me|don'?t notify|stop notifying|no need to notify|do not notify|always|never notify|mute these")
+_PREF = re.compile(r"no me avises|no avisar|siempre|todos los|estas alertas|nunca me|don'?t notify|stop notifying|always|never notify|mute these")
 # A reply that draws a lasting line through a kind of thing («las de X sí, las otras no», «the ones from X yes, the rest
 # no», «a partir de ahora», «from now on»): whatever it answers, it also lays down a rule (intent.rule).
 _RULE = re.compile(

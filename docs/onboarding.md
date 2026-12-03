@@ -110,9 +110,8 @@ How you answer depends on the platform:
 |---|---|---|
 | Telegram | Rich text with buttons, and the task's report as a file | A button, or a written reply to the message |
 | Any other gateway platform | The same words as markdown, with the answers on offer named on a line under the message (`↩ Go ahead · Dismiss · Remind me tomorrow`) | A written reply to the message, in your own words |
-| SMS | The notice includes a reference such as `R7a42d8e906bf` | Text `R7a42d8e906bf yes` (or another answer shown in the notice) from the verified owner number |
 
-A written reply is normally matched to its notice by the message it quotes. SMS does not carry that quote, so Radar puts a unique reference in each actionable SMS. Include the reference in your answer; a bare "yes" is left to the chat agent because it cannot be matched safely when several notices are open. On other platforms without replies or threads, answer from the Desktop panel or ask the agent. Native buttons outside Telegram and a Hermes Bot Chat as the destination are not supported yet. To move to another platform, change `destination.platform`, the chat and the user id (or run `setup` again) and send `/radar verify` from the new chat.
+A written reply is matched to its notice by the message it quotes, so answering needs a platform with replies or threads; on one without them (SMS, IRC) the notices still arrive, and you answer from the Desktop panel or by asking the agent. Native buttons outside Telegram and a Hermes Bot Chat as the destination are not supported yet. To move to another platform, change `destination.platform`, the chat and the user id (or run `setup` again) and send `/radar verify` from the new chat.
 
 ## 3. Gmail: polling or push
 
@@ -131,9 +130,7 @@ For an MCP server whose search returns message IDs and whose read returns JSON w
     read: {tool: gmail_get, args: {account: "123", message_id: "{message_id}", format: full}, parser: json}
 ```
 
-The adapter reads ID-only results before triage and keeps the account ID a string. Map `page_token` so larger searches can continue across cycles. Radar saves its place when it reaches `limits.events_per_source_cycle` and advances the sync cursor once it has stored all pages of the Gmail search window. Use a read format that includes Gmail's `internalDate` receipt timestamp when the server offers it. A bounded text read can still be used for triage without using the message's `Date` header as a sync checkpoint.
-
-A generic mapping is read-only by default. If the MCP server offers a reviewed `gmail_reply` action, add `reply: {tool: gmail_reply, args: {account: "123", message_id: "{message_id}", body: "{body}"}, parser: json, review_url_prefix: "https://hermes-approvals.example/connections/google?review="}` using the broker's exact trusted review URL prefix. After the owner approves Radar's SMS proposal, the broker returns a short-lived browser review link. Radar says explicitly that no email has been sent; the owner reviews the recipient and text in the browser, and the sent message later closes the tracked thread.
+The adapter reads ID-only results before triage and keeps the account ID a string. Map `page_token` so larger searches can continue across cycles. Radar saves its place when it reaches `limits.events_per_source_cycle` and advances the sync cursor once it has stored all pages of the Gmail search window. Use a read format that includes Gmail's `internalDate` receipt timestamp when the server offers it. A bounded text read can still be used for triage without using the message's `Date` header as a sync checkpoint. After three failed reads, Radar records that message as skipped and continues syncing the mailbox.
 
 **Push** (Gmail Pub/Sub) is optional and enabled per account: it delivers in seconds and allows raising `interval_seconds` (polling stays as a safety net if the watch expires or a notification is lost). It requires a public HTTPS endpoint (tunnel) and a GCP project:
 
@@ -167,8 +164,6 @@ What is recalled goes to the model as data, bounded by `context.max_chars` and `
 ### Preferences
 
 Answer any notice with what you want changed and Radar stores it as a scoped preference: "don't notify me about this sender any more" (silence for that address), "send me the CI ones in the digest" (digest), "always notify me about this" (interrupt), "silence this whole account". The model interprets the sentence with the notice's context; without a model it is stored as is with the scope of the sender or the task kind. Security alerts, service outages, deadlines and financial losses keep getting through unless you say otherwise.
-
-"No need to notify me about failed runs" on an automated run notice stores a `failed_run` topic preference. It silences future automated failed-run mail without muting unrelated messages from the same sender.
 
 - `/radar prefs` lists the active ones; `/radar forget <id>` disables one (they stay versioned, never deleted).
 - A scope spends `sender` on the address and `sender_name` on the display name: GitHub relays every App from `notifications@github.com`, so silencing CodeRabbit alone is `sender: notifications@github.com` **and** `sender_name: coderabbitai[bot]`, and another address cannot borrow the name. A display name is chosen by whoever writes the mail, so a rule scoped by name alone is only accepted for `silent` and `digest`.

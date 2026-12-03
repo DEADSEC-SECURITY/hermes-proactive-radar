@@ -97,35 +97,6 @@ def test_oversized_full_read_retries_bounded_plain_text():
     assert [args.get("format") for args in seen] == ["full", None]
 
 
-def test_reviewed_reply_maps_to_broker_and_never_claims_mail_was_sent():
-    calls = []
-    mapping = {**MAPPING, "reply": {"tool": "gmail_reply", "args": {
-        "account": "123", "message_id": "{message_id}", "body": "{body}"}, "parser": "json",
-        "review_url_prefix": "https://review.example.test/"}}
-
-    def call(server, tool, args, *, timeout):
-        calls.append((server, tool, args))
-        return {"ok": True, "result": {"action_id": "a" * 64, "status": "pending",
-                                     "review_url": "https://review.example.test/" + "a" * 64}}
-
-    read = GenericMcpMailProvider(call, "apollo-gmail", mapping)
-    assert read.capabilities()["reply"] is False
-    with pytest.raises(ProviderError, match="no reviewed reply"):
-        read.reply("ab12", "I can help.")
-    write = GenericMcpMailProvider(call, "apollo-gmail", mapping, allow_write=True)
-    assert write.capabilities()["reply"] is True and write.capabilities()["attach"] is False
-    result = write.reply("ab12", "I can help.")
-    assert result["status"] == "pending" and result["review_url"].startswith("https://")
-    assert calls == [("apollo-gmail", "gmail_reply", {"account": "123", "message_id": "ab12", "body": "I can help."})]
-    with pytest.raises(ProviderError, match="one recipient"):
-        write.reply("ab12", "I can help.", reply_all=True)
-    bad = GenericMcpMailProvider(lambda *_a, **_kw: {"ok": True, "result": {
-        "action_id": "a" * 64, "status": "pending", "review_url": "https://different.example.test/" + "a" * 64}},
-        "apollo-gmail", mapping, allow_write=True)
-    with pytest.raises(ProviderError, match="reviewable reply"):
-        bad.reply("ab12", "I can help.")
-
-
 @pytest.mark.parametrize("raw", [
     {"ok": True, "result": "not JSON"},
     {"ok": True, "result": json.dumps({"messages": "bad format"})},

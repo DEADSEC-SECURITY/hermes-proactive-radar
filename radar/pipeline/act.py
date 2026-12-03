@@ -311,15 +311,12 @@ def _merge_expectations(existing: list[Any], new: list[Any]) -> list[Any]:
 
 
 def _observation(signals: list[dict[str, Any]], task_kind: str) -> dict[str, Any]:
-    from ..preferences import topic_of_signal
-
     meta = (signals[0].get("meta") or {}) if signals else {}
     kind = signals[0].get("kind", "") if signals else ""
     return {
         "account": meta.get("account", ""), "sender": meta.get("sender", ""), "message_type": kind,
         "project": meta.get("project", ""), "kind": task_kind, "source_kind": meta.get("source_kind", kind),
         "repo": meta.get("repo", ""),
-        "topic": topic_of_signal(signals[0]) if signals else "",
     }
 
 
@@ -647,15 +644,10 @@ def apply(
     asked = [] if created else [p for p in store.list_proposals(statuses=("sent",), task_id=task_id, limit=20) if decision_like(p)]
 
     target_status = planned.get("status") or ("done" if decision == "completes" else task.get("status"))
-    browser_reply_pending = bool((extract.get("job") or {}).get("approval_pending"))
     if decision == "completes" and target_status not in TASK_TERMINAL:
         target_status = "done"
     if promoted:
         target_status = "done"  # news the planner saw nothing to track in: told because the owner's rule says so, then filed
-    if browser_reply_pending:
-        # Staging a browser review is not sending mail. Keep the task open until
-        # the owner's sent message arrives as evidence.
-        target_status = "needs_user"
     # What the owner closed stays closed to everyone but them: the plan's status, steps and news are dropped, the
     # bundle only lands on the task. Their own words (an answer, a chat, their mail) and the result of a step they
     # approved still get through.
@@ -767,8 +759,6 @@ def apply(
                 "options": [{"id": "ok", "label": t(language, "btn_ok")}, {"id": "wrong", "label": t(language, "btn_wrong")}],
             })
         candidates.extend(plan.get("proposals") or [])
-        if browser_reply_pending:
-            candidates = [item for item in candidates if not str(item.get("operation") or "").startswith("gmail.")]
         important = str(plan["notify"].get("importance") or "normal") == "high"
         pressing = due_soon(task, now_dt)
         # A step Radar ran by itself came back and what is left is the owner's to decide: the work nobody was told about
@@ -902,12 +892,6 @@ def apply(
                 item_batch = "digest"
             elif item_batch == "silent" and operation == "check" and item.get("severity") in ("warning", "high") and not in_panel:
                 item_batch = "digest"  # a question the owner must answer (a hotel night short of the flight, 2026-11-07) is never silent
-            elif (item_batch == "silent" and question and task.get("status") == "needs_user" and not in_panel
-                  and trigger == "job_result"
-                  and not task_session_active(store, task, now_dt, config)):
-                # A read job has finished and asked the owner for a decision. There is no
-                # further automatic step to wake the owner, so put that question in SMS.
-                item_batch = "digest"
             if high_check and operation != "check" and item_batch == "now" and needs_consent(config, task, item):
                 item_batch = "digest"  # the interruption carries the mistake alone; the other decisions ride the reminder
             timed = when is not None and when > now_dt  # a step for a chosen moment keeps its moment

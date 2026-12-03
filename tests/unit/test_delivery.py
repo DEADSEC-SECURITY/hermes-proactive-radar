@@ -128,7 +128,6 @@ def test_feedback_classifier_handles_negation_and_numbers():
     assert classify("mejor mañana")["intent"] == "later"
     assert classify("ya lo he hecho")["intent"] == "done"
     assert classify("no me avises más de estas alertas")["intent"] == "preference"
-    assert classify("No need to notify me about failed runs")["intent"] == "preference"
     assert classify("¿qué has comprobado?")["intent"] == "question"
     assert classify("go ahead")["intent"] == "approve" and classify("don't send it")["intent"] == "reject"
     # 2026-11-06 01:01: «Elimina el repo si existe y olvida este tema» read as a yes («si existe») confirmed a check

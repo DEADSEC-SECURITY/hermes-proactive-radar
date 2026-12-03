@@ -11,7 +11,6 @@ Argument templates are formatted with the call parameters; ``parser`` selects ho
 from __future__ import annotations
 
 import json
-import re
 from datetime import datetime, timezone
 from typing import Any, Callable
 
@@ -50,15 +49,13 @@ def _json_message(item: dict[str, Any], *, message_id: str = "") -> MailMessage:
 class GenericMcpMailProvider(MailProvider):
     provider_id = "generic_mcp"
 
-    def __init__(self, call_mcp: Callable[..., Any], server: str, mapping: dict[str, Any], *, timeout: float = 30,
-                 allow_write: bool = False):
+    def __init__(self, call_mcp: Callable[..., Any], server: str, mapping: dict[str, Any], *, timeout: float = 30):
         if not isinstance(mapping, dict) or "search" not in mapping or "read" not in mapping:
             raise ValueError("generic_mcp mapping requires search and read operations")
         self.call_mcp = call_mcp
         self.server = server
         self.mapping = mapping
         self.timeout = timeout
-        self.read_only = not allow_write
 
     def _invoke(self, operation: str, *, omit_args: tuple[str, ...] = (), **params: Any) -> tuple[Any, str]:
         spec = self.mapping.get(operation)
@@ -206,31 +203,3 @@ class GenericMcpMailProvider(MailProvider):
             return parse.content_texts(raw)[:max_chars]
         except (ProviderError, ValueError):
             return ""
-
-    def reply(self, message_id: str, body: str, *, reply_all: bool = False,
-              attachments: list[str] | None = None) -> dict[str, Any]:
-        """Stage an exact in-thread reply for the broker's browser review."""
-        if self.read_only or "reply" not in self.mapping:
-            raise ProviderError("this mail source has no reviewed reply action")
-        if reply_all or attachments:
-            raise ProviderError("this reviewed reply action supports one recipient and no attachments")
-        raw, parser = self._invoke("reply", message_id=message_id, body=body)
-        if parser != "json":
-            raise ProviderError("reviewed reply requires a JSON MCP result")
-        result = self._json_result(raw)
-        if not isinstance(result, dict):
-            raise ProviderError("invalid reviewed reply result")
-        if result.get("connection_required"):
-            raise ProviderError("mail connection required for reviewed reply")
-        action_id = str(result.get("action_id") or "")
-        review_url = str(result.get("review_url") or "")
-        prefix = str((self.mapping.get("reply") or {}).get("review_url_prefix") or "")
-        if (not re.fullmatch(r"[a-f0-9]{64}", action_id) or not prefix.startswith("https://")
-                or review_url != prefix + action_id or result.get("status") != "pending"):
-            raise ProviderError("mail broker did not create a reviewable reply")
-        return result
-
-    def capabilities(self) -> dict[str, bool]:
-        return {"search": True, "read": True, "thread": "thread" in self.mapping,
-                "draft": False, "reply": not self.read_only and "reply" in self.mapping,
-                "send": False, "attach": False}

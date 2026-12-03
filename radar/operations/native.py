@@ -46,7 +46,7 @@ _SENT_ID = re.compile(r"\b(?:message\s*id|id)\b\s*[:=]?\s*([0-9a-fA-F]{12,}|[A-Z
 
 @dataclass
 class NativeOutcome:
-    status: str  # succeeded | review_pending | unknown | failed
+    status: str  # succeeded | unknown | failed
     summary: str = ""
     effects: list[str] = field(default_factory=list)
     refs: list[str] = field(default_factory=list)
@@ -307,17 +307,14 @@ def _gmail_reply(params: dict[str, Any], provider: Any) -> NativeOutcome:
     if files:
         if not provider.capabilities().get("attach"):
             raise PermissionError("this mail provider cannot attach files")
-        raw = provider.reply(params["message_id"], params["body"], reply_all=bool(params.get("reply_all", False)), attachments=files)
+        raw = provider.reply(params["message_id"], params["body"], reply_all=bool(params.get("reply_all", True)), attachments=files)
         how = f"replied to message {params['message_id']} with {len(files)} file(s)"
     elif draft_id and hasattr(provider, "send_draft"):
         raw = provider.send_draft(draft_id)
         how = f"sent draft {draft_id}"
     else:
-        raw = provider.reply(params["message_id"], params["body"], reply_all=bool(params.get("reply_all", False)))
+        raw = provider.reply(params["message_id"], params["body"], reply_all=bool(params.get("reply_all", True)))
         how = f"replied to message {params['message_id']}"
-    if isinstance(raw, dict) and raw.get("status") == "pending" and raw.get("review_url"):
-        return NativeOutcome("review_pending", summary="Reply ready for browser review; no email has been sent",
-                             refs=[str(raw["review_url"])], findings=["Open the review link to approve the exact recipient and text."])
     text = str((raw or {}).get("result") or raw or "")
     match = _SENT_ID.search(text)
     sent_id = match.group(1) if match else ""
@@ -397,11 +394,9 @@ async def run_job(rt: Any, job: dict[str, Any]) -> Any:
         # The provider may have acted before failing: never retry blindly, report as uncertain.
         return JobOutcome("unknown", summary=f"{describe(operation, params)}: the provider failed after dispatch", error=f"{type(exc).__name__}: {str(exc)[:200]}",
                           result={"effects": [], "findings": [f"{type(exc).__name__}: {str(exc)[:200]}"], "refs": []})
-    review_pending = outcome.status == "review_pending"
-    status = "succeeded" if review_pending else outcome.status if outcome.status in {"succeeded", "unknown", "failed"} else "unknown"
+    status = outcome.status if outcome.status in {"succeeded", "unknown", "failed"} else "unknown"
     return JobOutcome(status, summary=outcome.summary or describe(operation, params), error=outcome.error,
-                      result={"effects": outcome.effects, "findings": outcome.findings, "refs": outcome.refs, "operation": operation,
-                              "verified": status == "succeeded" and not review_pending, "approval_pending": review_pending})
+                      result={"effects": outcome.effects, "findings": outcome.findings, "refs": outcome.refs, "operation": operation, "verified": status == "succeeded"})
 
 
 def effect_class(operation: str) -> str:
