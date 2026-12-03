@@ -101,40 +101,66 @@ class GenericMcpMailProvider(MailProvider):
             raise ProviderError(f"{self.server}: invalid JSON mail result")
         return inner
 
-    def search(self, query: str, *, max_results: int = 20) -> list[MailMessage]:
+    @property
+    def supports_search_pages(self) -> bool:
+        return (self.mapping.get("search") or {}).get("parser") == "json"
+
+    def _page_size(self, max_results: int) -> int:
         spec = self.mapping.get("search") or {}
-        page_size = max(1, min(int(spec.get("page_size") or max_results), max(1, int(max_results))))
-        raw, parser = self._invoke("search", query=query, max_results=page_size, page_token="")
-        if parser == "json":
-            messages: list[MailMessage] = []
-            seen_tokens: set[str] = set()
-            while True:
-                inner = self._json_result(raw)
-                if isinstance(inner, dict) and inner.get("connection_required"):
-                    raise ProviderError(f"{self.server}: mail connection required")
-                if isinstance(inner, dict) and "messages" not in inner and "resultSizeEstimate" not in inner:
-                    raise ProviderError(f"{self.server}: mail search response has no messages field")
-                items = inner if isinstance(inner, list) else (inner.get("messages") if isinstance(inner, dict) else []) or []
-                if not isinstance(items, list):
-                    raise ProviderError(f"{self.server}: mail search messages field is invalid")
-                messages.extend(_json_message(item) for item in items if isinstance(item, dict) and item.get("id"))
-                token = str((inner.get("nextPageToken") or inner.get("next_page_token") or "") if isinstance(inner, dict) else "")
-                if not token:
-                    break
-                if len(messages) >= max_results:
-                    raise ProviderError(f"{self.server}: mail search exceeds max_results; increase events_per_source_cycle")
-                if "{page_token}" not in (spec.get("args") or {}).values():
-                    raise ProviderError(f"{self.server}: mail search has more pages but no page_token mapping")
-                if token in seen_tokens:
-                    raise ProviderError(f"{self.server}: repeated mail page token")
-                seen_tokens.add(token)
-                raw, _ = self._invoke("search", query=query, max_results=min(page_size, max_results - len(messages)), page_token=token)
-            # Some Gmail MCP servers list only IDs. Read those before triage so sender and
-            # subject filters, owner-sent detection, and the time cursor see real metadata.
-            for index, message in enumerate(messages):
-                if not (message.subject and message.sender and message.epoch):
-                    messages[index] = self.read(message.id)
+        return max(1, min(int(spec.get("page_size") or max_results), max_results))
+
+    def _search_page(self, query: str, *, max_results: int, page_token: str) -> tuple[list[MailMessage], str]:
+        raw, _ = self._invoke("search", query=query, max_results=self._page_size(max_results), page_token=page_token)
+        inner = self._json_result(raw)
+        if isinstance(inner, list):
+            items, next_token = inner, ""
+        else:
+            if inner.get("connection_required"):
+                raise ProviderError(f"{self.server}: mail connection required")
+            if "messages" not in inner and "resultSizeEstimate" not in inner:
+                raise ProviderError(f"{self.server}: mail search response has no messages field")
+            items = inner.get("messages") or []
+            next_token = str(inner.get("nextPageToken") or inner.get("next_page_token") or "")
+        if not isinstance(items, list):
+            raise ProviderError(f"{self.server}: mail search messages field is invalid")
+        if next_token and "{page_token}" not in (self.mapping["search"].get("args") or {}).values():
+            raise ProviderError(f"{self.server}: mail search has more pages but no page_token mapping")
+        # Some Gmail MCP servers list only IDs. Hydrate before triage and keep
+        # the thread ID from the listing if a bounded read omits it.
+        messages = []
+        for item in items:
+            if not isinstance(item, dict) or not item.get("id"):
+                continue
+            message = _json_message(item)
+            if not (message.subject and message.sender and message.epoch):
+                read = self.read(message.id)
+                read.thread_id = read.thread_id or message.thread_id
+                message = read
+            messages.append(message)
+        return messages, next_token
+
+    def search_batch(self, query: str, *, max_results: int, page_token: str = "") -> tuple[list[MailMessage], str]:
+        messages: list[MailMessage] = []
+        seen_tokens = {page_token}
+        remaining = max(1, max_results)
+        while remaining:
+            page, page_token = self._search_page(query, max_results=remaining, page_token=page_token)
+            messages.extend(page)
+            if not page_token:
+                break
+            if page_token in seen_tokens:
+                raise ProviderError(f"{self.server}: repeated mail page token")
+            seen_tokens.add(page_token)
+            remaining = max(0, remaining - max(1, len(page)))
+        return messages, page_token
+
+    def search(self, query: str, *, max_results: int = 20) -> list[MailMessage]:
+        if self.supports_search_pages:
+            messages, token = self.search_batch(query, max_results=max_results)
+            if token:
+                raise ProviderError(f"{self.server}: mail search exceeds max_results")
             return messages
+        raw, _ = self._invoke("search", query=query, max_results=self._page_size(max_results), page_token="")
         text = parse.content_texts(raw)
         return [
             MailMessage(id=item["id"], subject=item["subject"], sender=item["from"], date=item["date"], epoch=item["epoch"])

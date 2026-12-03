@@ -36,16 +36,21 @@ class GmailSource(SourceAdapter):
     def address(self) -> str:
         return str(self.settings.get("address") or self.row.get("account_ref") or "")
 
-    def _query(self, now_dt: datetime) -> str:
+    def _query_scope(self) -> str:
         """Inbox and sent mail: what the owner wrote in a tracked thread is the surest sign that it moved on
         (on 2026-10-23 Radar asked about a thread the owner had answered one minute earlier)."""
         labels = [str(l) for l in (self.settings.get("labels") or ["INBOX"])]
-        scope = " ".join(f"label:{label}" if label.upper() != "INBOX" else INBOX_AND_SENT for label in labels) or INBOX_AND_SENT
+        return " ".join(f"label:{label}" if label.upper() != "INBOX" else INBOX_AND_SENT for label in labels) or INBOX_AND_SENT
+
+    def _lookback_hours(self) -> int:
+        return max(1, int(self.settings.get("initial_lookback_hours") or 24))
+
+    def _query(self, now_dt: datetime) -> str:
+        scope = self._query_scope()
         after = self.cursor.get("after_epoch")
         if isinstance(after, (int, float)) and after > 0:
             return f"{scope} after:{int(after) - CURSOR_OVERLAP_SECONDS}"
-        hours = int(self.settings.get("initial_lookback_hours") or 24)
-        return f"{scope} newer_than:{max(1, hours)}h"
+        return f"{scope} newer_than:{self._lookback_hours()}h"
 
     def _signal_from(self, message: MailMessage, now_dt: datetime, *, with_body: bool) -> dict[str, Any]:
         occurred = datetime.fromtimestamp(message.epoch, tz=timezone.utc) if message.epoch else now_dt
@@ -140,19 +145,9 @@ class GmailSource(SourceAdapter):
         )
         return "added" if added else "duplicate"
 
-    def sync(self, now_dt: datetime) -> SyncResult:
-        result = SyncResult(cursor=dict(self.cursor))
-        self.push_requested = False
-        limit = int(self.config.get("limits", {}).get("events_per_source_cycle", 100))
-        try:
-            messages = self.provider.search(self._query(now_dt), max_results=limit)
-        except (ProviderError, PermissionError) as exc:
-            result.error = str(exc)[:300]
-            result.cursor["last_sync_at"] = iso(now_dt)
-            result.health = {"status": "error", "error": result.error, "at": iso(now_dt)}
-            return result
+    def _ingest_batch(self, messages: list[MailMessage], result: SyncResult, now_dt: datetime) -> float:
         messages.sort(key=lambda m: m.epoch or 0)
-        max_epoch = float(result.cursor.get("after_epoch") or 0)
+        max_epoch = 0.0
         for message in messages:
             result.seen += 1
             try:
@@ -162,7 +157,6 @@ class GmailSource(SourceAdapter):
                 # Do not advance beyond a message that was never stored. A later
                 # timestamp would otherwise hide it from the next Gmail search.
                 result.error = f"gmail ingest failed for one message: {str(exc)[:200]}"
-                result.health = {"status": "error", "error": result.error, "at": iso(now_dt)}
                 break
             if outcome == "added":
                 result.added += 1
@@ -170,11 +164,54 @@ class GmailSource(SourceAdapter):
                 result.ignored += 1
             if message.epoch:
                 max_epoch = max(max_epoch, message.epoch)
-        if max_epoch:
-            result.cursor["after_epoch"] = max_epoch
-        elif not result.error and not result.cursor.get("after_epoch"):
-            result.cursor["after_epoch"] = now_dt.timestamp()
+        return max_epoch
+
+    def _sync_search_window(self, result: SyncResult, now_dt: datetime, limit: int) -> None:
+        # Freeze both ends while following page tokens. Once the whole window is
+        # stored we can checkpoint its Gmail receipt-time boundary even when a
+        # message read only had a sender-provided Date header.
+        window = result.cursor.get("search_window")
+        if not window:
+            before = int(now_dt.timestamp())
+            after = int(result.cursor.get("after_epoch") or 0)
+            if 0 < after <= before:
+                after -= CURSOR_OVERLAP_SECONDS
+            else:
+                after = before - self._lookback_hours() * 3600
+            window = {"query": f"{self._query_scope()} after:{after} before:{before}", "before": before, "page_token": ""}
+            result.cursor["search_window"] = window
+
+        messages, next_token = self.provider.search_batch(window["query"], max_results=limit, page_token=window["page_token"])
+        self._ingest_batch(messages, result, now_dt)
+        if result.error:
+            return
+        if next_token:
+            result.cursor["search_window"] = {**window, "page_token": next_token}
+        else:
+            result.cursor.pop("search_window")
+            result.cursor["after_epoch"] = window["before"]
+
+    def sync(self, now_dt: datetime) -> SyncResult:
+        result = SyncResult(cursor=dict(self.cursor))
+        self.push_requested = False
+        limit = int(self.config.get("limits", {}).get("events_per_source_cycle", 100))
+        try:
+            if self.provider.supports_search_pages:
+                self._sync_search_window(result, now_dt, limit)
+            else:
+                messages = self.provider.search(self._query(now_dt), max_results=limit)
+                max_epoch = self._ingest_batch(messages, result, now_dt)
+                previous = float(result.cursor.get("after_epoch") or 0)
+                if max_epoch > previous:
+                    result.cursor["after_epoch"] = max_epoch
+                elif not result.error and not previous:
+                    result.cursor["after_epoch"] = now_dt.timestamp()
+        except (ProviderError, PermissionError) as exc:
+            result.error = str(exc)[:300]
+
         result.cursor["last_sync_at"] = iso(now_dt)
-        if not result.error:
+        if result.error:
+            result.health = {"status": "error", "error": result.error, "at": iso(now_dt)}
+        else:
             result.health = {"status": "ok", "at": iso(now_dt), "seen": result.seen, "added": result.added}
         return result

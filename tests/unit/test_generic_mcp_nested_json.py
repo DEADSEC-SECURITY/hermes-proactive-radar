@@ -2,10 +2,15 @@
 from __future__ import annotations
 
 import json
+from datetime import timedelta
+from email.utils import format_datetime
+
 import pytest
 
+from conftest import NOW, active_config
 from radar.providers.base import ProviderError
 from radar.providers.generic_mcp import GenericMcpMailProvider
+from radar.sources.gmail import GmailSource
 
 
 MAPPING = {
@@ -156,3 +161,68 @@ def test_paged_search_collects_every_message_before_advancing_the_cursor():
     assert [row["page_token"] for row in pages] == ["", "page-2"]
     with pytest.raises(ProviderError, match="exceeds max_results"):
         provider.search("in:inbox", max_results=20)
+
+
+def test_sync_resumes_mailbox_backlog_in_the_same_search_window(store):
+    cfg = active_config(limits={"events_per_source_cycle": 2})
+    store.add_source(source_id="gmail", kind="gmail", account_ref="me@example.test", resource_scope={}, retention_days=30,
+                     now=NOW.isoformat())
+    previous = int((NOW - timedelta(hours=1)).timestamp())
+    store.update_source_cursor("gmail", {"after_epoch": previous}, NOW.isoformat())
+    searches = []
+
+    def call(_server, tool, args, *, timeout):
+        if tool == "gmail_search":
+            searches.append(args)
+            if not args["page_token"]:
+                return {"messages": [{"id": "m3"}, {"id": "m2"}], "nextPageToken": "older"}
+            assert args["page_token"] == "older"
+            return {"messages": [{"id": "m1"}]}
+        return {"id": args["message_id"], "subject": "Reservation", "from": "sender@example.test",
+                "internalDate": int((NOW - timedelta(minutes=10)).timestamp() * 1000), "text": "Please confirm."}
+
+    provider = GenericMcpMailProvider(call, "apollo-gmail", MAPPING)
+    first = GmailSource(store.get_source("gmail"), cfg, store, provider=provider).sync(NOW)
+    assert first.error is None and first.added == 2
+    assert first.cursor["after_epoch"] == previous
+    store.update_source_cursor("gmail", first.cursor, NOW.isoformat())
+
+    second = GmailSource(store.get_source("gmail"), cfg, store, provider=provider).sync(NOW + timedelta(minutes=5))
+    assert second.error is None and second.added == 1
+    assert second.cursor["after_epoch"] == int(NOW.timestamp())
+    assert "search_window" not in second.cursor
+    assert [call["page_token"] for call in searches] == ["", "older"]
+    assert searches[0]["query"] == searches[1]["query"]
+    assert {signal["external_ref"] for signal in store.list_signals()} == {"m1", "m2", "m3"}
+
+
+def test_sync_plain_text_fallback_cannot_skip_later_mail(store):
+    cfg = active_config()
+    store.add_source(source_id="gmail", kind="gmail", account_ref="me@example.test", resource_scope={}, retention_days=30,
+                     now=NOW.isoformat())
+    mapping = {**MAPPING, "read": {**MAPPING["read"], "args": {**MAPPING["read"]["args"], "format": "full"}}}
+    later = NOW + timedelta(minutes=5)
+    mailbox = {"oversized": NOW - timedelta(seconds=1)}
+
+    def call(_server, tool, args, *, timeout):
+        if tool == "gmail_search":
+            query = dict(part.split(":", 1) for part in args["query"].split() if part.startswith(("after:", "before:")))
+            return {"messages": [{"id": mid} for mid, received in mailbox.items()
+                                 if int(query["after"]) <= received.timestamp() < int(query["before"])]}
+        if args["message_id"] == "oversized" and args.get("format") == "full":
+            return {"ok": False, "error": "gmail_message_too_large"}
+        message = {"id": args["message_id"], "subject": "Reservation", "from": "sender@example.test", "text": "Please confirm."}
+        if args["message_id"] == "oversized":
+            return {**message, "date": format_datetime(NOW + timedelta(hours=1))}
+        return {**message, "internalDate": int(later.timestamp() * 1000)}
+
+    provider = GenericMcpMailProvider(call, "apollo-gmail", mapping)
+    first = GmailSource(store.get_source("gmail"), cfg, store, provider=provider).sync(NOW)
+    assert first.error is None and first.added == 1
+    assert first.cursor["after_epoch"] == int(NOW.timestamp())
+    store.update_source_cursor("gmail", first.cursor, NOW.isoformat())
+
+    mailbox["later"] = later
+    second = GmailSource(store.get_source("gmail"), cfg, store, provider=provider).sync(later + timedelta(seconds=1))
+    assert second.error is None and second.added == 1
+    assert store.signal_exists("gmail", "later")

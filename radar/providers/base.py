@@ -37,8 +37,13 @@ class MailProvider:
 
     provider_id = "abstract"
     read_only = True
+    supports_search_pages = False
 
     def search(self, query: str, *, max_results: int = 20) -> list[MailMessage]:
+        raise NotImplementedError
+
+    def search_batch(self, query: str, *, max_results: int, page_token: str = "") -> tuple[list[MailMessage], str]:
+        """Read a bounded batch of search results and return the continuation token, if any."""
         raise NotImplementedError
 
     def read(self, message_id: str) -> MailMessage:
