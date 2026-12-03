@@ -226,3 +226,30 @@ def test_sync_plain_text_fallback_cannot_skip_later_mail(store):
     second = GmailSource(store.get_source("gmail"), cfg, store, provider=provider).sync(later + timedelta(seconds=1))
     assert second.error is None and second.added == 1
     assert store.signal_exists("gmail", "later")
+
+
+def test_rejected_continuation_restarts_the_same_window(store):
+    store.add_source(source_id="gmail", kind="gmail", account_ref="me@example.test", resource_scope={}, retention_days=30,
+                     now=NOW.isoformat())
+    previous = int((NOW - timedelta(hours=1)).timestamp())
+    cutoff = int(NOW.timestamp())
+    window = {"query": f"after:{previous} before:{cutoff}", "before": cutoff, "page_token": "expired"}
+    store.update_source_cursor("gmail", {"after_epoch": previous, "search_window": window}, NOW.isoformat())
+    searches = []
+
+    def call(_server, tool, args, *, timeout):
+        assert tool == "gmail_search"
+        searches.append((args["query"], args["page_token"]))
+        if args["page_token"]:
+            return {"ok": False, "error": "Invalid page token"}
+        return {"messages": []}
+
+    provider = GenericMcpMailProvider(call, "apollo-gmail", MAPPING)
+    failed = GmailSource(store.get_source("gmail"), active_config(), store, provider=provider).sync(NOW)
+    assert failed.error and failed.cursor["after_epoch"] == previous
+    store.update_source_cursor("gmail", failed.cursor, NOW.isoformat(), success=False)
+
+    retried = GmailSource(store.get_source("gmail"), active_config(), store, provider=provider).sync(NOW + timedelta(minutes=5))
+    assert retried.error is None and retried.cursor["after_epoch"] == cutoff
+    assert "search_window" not in retried.cursor
+    assert searches == [(window["query"], "expired"), (window["query"], "")]

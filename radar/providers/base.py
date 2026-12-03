@@ -9,6 +9,10 @@ class ProviderError(RuntimeError):
     """The provider could not serve the request; callers retry later, never guess."""
 
 
+class MailSearchError(ProviderError):
+    """A mail search request failed before the results could be read."""
+
+
 @dataclass
 class MailMessage:
     id: str

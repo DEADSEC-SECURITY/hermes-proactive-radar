@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from ..pipeline.correlate import OPEN_STATUSES
 from ..pipeline.triage import TriageDecision, triage_signal
-from ..providers.base import MailMessage, MailProvider, ProviderError
+from ..providers.base import MailMessage, MailProvider, MailSearchError, ProviderError
 from ..providers.mcp_parsing import automation_signals
 from .base import SourceAdapter, SyncResult, fingerprint, iso
 
@@ -181,7 +181,14 @@ class GmailSource(SourceAdapter):
             window = {"query": f"{self._query_scope()} after:{after} before:{before}", "before": before, "page_token": ""}
             result.cursor["search_window"] = window
 
-        messages, next_token = self.provider.search_batch(window["query"], max_results=limit, page_token=window["page_token"])
+        try:
+            messages, next_token = self.provider.search_batch(window["query"], max_results=limit, page_token=window["page_token"])
+        except MailSearchError:
+            if window["page_token"]:
+                # A broker may reject a saved token after a restart or outage.
+                # Replay this same window next time; already stored IDs dedupe.
+                result.cursor["search_window"] = {**window, "page_token": ""}
+            raise
         self._ingest_batch(messages, result, now_dt)
         if result.error:
             return

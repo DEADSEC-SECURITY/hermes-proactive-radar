@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 
 from . import mcp_parsing as parse
-from .base import MailMessage, MailProvider, ProviderError
+from .base import MailMessage, MailProvider, MailSearchError, ProviderError
 
 _PARSERS = ("gmail_text", "text", "json")
 
@@ -110,8 +110,11 @@ class GenericMcpMailProvider(MailProvider):
         return max(1, min(int(spec.get("page_size") or max_results), max_results))
 
     def _search_page(self, query: str, *, max_results: int, page_token: str) -> tuple[list[MailMessage], str]:
-        raw, _ = self._invoke("search", query=query, max_results=self._page_size(max_results), page_token=page_token)
-        inner = self._json_result(raw)
+        try:
+            raw, _ = self._invoke("search", query=query, max_results=self._page_size(max_results), page_token=page_token)
+            inner = self._json_result(raw)
+        except ProviderError as exc:
+            raise MailSearchError(str(exc)) from exc
         if isinstance(inner, list):
             items, next_token = inner, ""
         else:
