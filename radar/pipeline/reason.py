@@ -67,7 +67,7 @@ def build_input(
         "bundle": extract or {},
         "signals": [_signal_view(s) for s in signals[:8]],
         "candidates": candidates[:8],
-        "facts": [{"key": f.get("key"), "value": f.get("value"), "origin": fact_origin(f)} for f in facts[:40]],
+        "facts": [{"key": f.get("key"), "value": f.get("value"), "origin": fact_origin(f)} for f in facts],
         "preferences": [
             {"id": p.get("id"), "effect": p.get("effect"), "instruction": _clip(p.get("instruction"), 200)}
             for p in preferences[:20]

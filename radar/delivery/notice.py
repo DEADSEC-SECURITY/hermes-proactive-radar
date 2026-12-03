@@ -7,7 +7,7 @@ from typing import Any
 from ..i18n import t
 from ..mailtext import folder_label, human_size
 from ..operations.native import mail_text
-from ..trust import EMAIL_SEND
+from ..trust import EMAIL_SEND, sends_text
 from ..pipeline.checklists import label as checklist_label
 from .snooze import deadline_of, later_button
 
@@ -176,12 +176,16 @@ def _compose(task: dict[str, Any], proposals: list[dict[str, Any]], *, language:
 def mail_block(proposal: dict[str, Any], task: dict[str, Any] | None, language: str, *, cap: int = DRAFT_INLINE) -> str:
     """What a mail step sends, under the sentence that asks for it: the exact text and each file by name and size, or
     the plain statement that no file goes. The owner approves mail knowing what leaves (2026-11-16: «send the signed
-    sheet» sent a text they had not been shown, with no sheet). Empty for a step that is not mail."""
-    if str(proposal.get("operation_id") or "") not in EMAIL_SEND:
+    sheet» sent a text they had not been shown, with no sheet). The same for any step that sends a text (a comment):
+    its text, without the line about files. Empty for a step that sends none."""
+    operation = str(proposal.get("operation_id") or "")
+    if not sends_text(operation):
         return ""
     text = mail_text(proposal, task)
     if not text:
         return ""
+    if operation not in EMAIL_SEND:
+        return f"<b>{_esc(t(language, 'mail_text'))}:</b>\n<i>{_esc(fit(text, cap))}</i>"
     files = [f for f in ((proposal.get("params") or {}).get("attachments") or []) if isinstance(f, dict) and f.get("name")]
     listed = ", ".join(f"{_esc(str(f['name']))} ({human_size(f.get('size'))}, {_esc(folder_label(f.get('path')))})" for f in files)
     tail = f"<b>{_esc(t(language, 'mail_files'))}:</b> {listed}" if files else _esc(t(language, "mail_no_files"))

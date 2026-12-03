@@ -159,7 +159,9 @@ Answer any notice with what you want changed and Radar stores it as a scoped pre
 
 One hour after starting, and then every 24 h, Radar looks for patterns in the signals (mail, GitHub, chat turns, job results). When it finds one worth automating you get an "Automate" proposal in the summary (it never runs on its own); accepting it creates a host cron that delivers in your chat and whose outputs come back to the radar; dismissing it silences it. `/radar patterns` shows what was detected.
 
-The Hermes Desktop panel loads on its own once the plugin is installed (Capabilities → Plugins → Rescan if it does not show up; the plugin must be in `plugins.enabled` for its backend to mount). Its Tasks tab groups work by status. Open a task for its summary and any decision that needs you; expand **More details** for context, drafts, source evidence, and job results. The message field opens when you choose to write to Hermes. The Attention rules tab keeps each rule's behavior, activity, conditions, title, and edit controls visible. Its instructions show two lines by default; use the top-right control to expand or collapse them. Patterns appear below.
+The Hermes Desktop panel is off until you switch it on. After `hermes plugins install`, open **Capabilities → Plugins**, find Radar in the installed list and turn it on. Radar then appears in the sidebar without a restart. The plugin must also be in `plugins.enabled` for the panel's backend to mount. Use Rescan if Radar is missing from the list. If the Install card says "already installed" and the installed row is missing, you can still use `/radar status` in chat or `hermes radar tasks` on the command line.
+
+The **Tasks** tab groups work by status. Open a task for its summary and any decision that needs you. Expand **More details** for context, drafts, source evidence, and job results. The message field opens when you choose to write to Hermes. The **Attention rules** tab keeps each rule's behavior, activity, conditions, title, and edit controls visible. Instructions show two lines by default and can be expanded with the top-right control. Patterns appear below.
 
 ## 5. Check
 

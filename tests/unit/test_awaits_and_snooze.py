@@ -100,6 +100,16 @@ def test_a_decision_that_matters_is_never_left_silent(store):
     assert [p["batch_key"] for p in store.list_proposals(task_id=plain.task_id)] == ["silent"]
 
 
+def test_a_step_radar_ran_alone_never_ends_in_a_decision_nobody_sees(store):
+    """On 2026-12-02 a colleague asked for an invoice: Radar found it by itself, prepared the reply to send, and the plan
+    made from that result was silent with normal importance. The owner was never told there was something to approve."""
+    quiet = {"disposition": "silent", "urgency": "today", "importance": "normal", "reason": "x"}
+    plan = _plan(task={**_plan()["task"], "due_at": ""}, notify=quiet, proposals=[{**CHECKIN, "awaits": "", "when": ""}])
+    result = act.apply(store, config(), signals=[{"id": "s1", "kind": "job_result", "meta": {}}],
+                       extract=extract_step.validate_extract(extract_answer(category="trip")), plan=plan, now_dt=NOW, preferences=[])
+    assert [p["batch_key"] for p in store.list_proposals(task_id=result.task_id)] == ["digest"]
+
+
 def _paced():
     cfg = config()
     cfg["notifications"]["digest_times"] = []  # paced reminders: «tomorrow» is the next waking morning (08:00 Madrid)

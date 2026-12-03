@@ -141,7 +141,7 @@ PLAN_SCHEMA = _obj(
 
 INTENT_SCHEMA = _obj(
     {
-        "intent": {"type": "string", "enum": ["approve", "reject", "edit_request", "preference", "question", "thanks", "later", "done", "instruction", "unclear"]},
+        "intent": {"type": "string", "enum": ["approve", "reject", "edit_request", "preference", "question", "thanks", "later", "done", "instruction", "answer", "unclear"]},
         "proposal_index": {"type": "integer"},
         "option": _STR,
         "reason": _STR,

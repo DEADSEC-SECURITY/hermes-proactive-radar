@@ -23,6 +23,18 @@ ASK_FIRST = frozenset({"cron.create", "task.update"})  # reversible, but automat
 # the mailbox, is never the assistant's own work and never runs by itself.
 EMAIL_SEND = frozenset({"gmail.send_email", "gmail.reply", "gmail.reply_all", "gmail.send_reply", "gmail.create_draft"})
 
+# Steps whose whole effect is delivering a text someone else will read. The text prepared for the task (its draft)
+# belongs to these and to no other: it is shown in their notice and handed to whatever carries them out.
+TEXT_OUT = EMAIL_SEND | frozenset({"github.comment", "github.comment_pr", "github.comment_issue"})
+
+
+def sends_text(operation: Any) -> bool:
+    """True for a step that sends the task's prepared text (a reply, a forwarded mail, a comment). Any other step,
+    whatever the task has drafted, does only what its title says: on 2026-11-19 a reply drafted by a read step rode on
+    «back up and update the plugins» and the job the owner approved was told to send it."""
+    operation = str(operation or "")
+    return operation in TEXT_OUT or operation.startswith(("gmail.", "mail."))
+
 
 AGENT_CHANNELS = frozenset({"tool"})  # where a decision comes from when the chat model records it (radar_resolve)
 
