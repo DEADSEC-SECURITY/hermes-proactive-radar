@@ -47,8 +47,11 @@ class MailProvider:
         raise NotImplementedError
 
     def search_batch(self, query: str, *, max_results: int, page_token: str = "") -> tuple[list[MailMessage], str]:
-        """Read a bounded batch of search results and return the continuation token, if any."""
+        """List a bounded batch and return the continuation token, if any."""
         raise NotImplementedError
+
+    def hydrate_search_result(self, message: MailMessage) -> MailMessage:
+        return message
 
     def read(self, message_id: str) -> MailMessage:
         raise NotImplementedError

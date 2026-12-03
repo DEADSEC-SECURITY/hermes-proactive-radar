@@ -82,6 +82,8 @@ class GenericMcpMailProvider(MailProvider):
             raise ProviderError(f"unknown parser {parser}")
         try:
             raw = self.call_mcp(self.server, spec["tool"], args, timeout=self.timeout)
+        except PermissionError:
+            raise
         except Exception as exc:
             raise ProviderError(f"{self.server}/{spec['tool']}: {str(exc)[:200]}") from exc
         return raw, parser
@@ -92,13 +94,18 @@ class GenericMcpMailProvider(MailProvider):
         if isinstance(raw, dict) and raw.get("ok") is False:
             raise ProviderError(f"{self.server}: MCP call failed ({str(raw.get('error') or 'unknown')[:100]})")
         try:
-            inner = parse.unwrap(raw)
+            raw = json.loads(raw) if isinstance(raw, str) else raw
+            if not isinstance(raw, (dict, list)):
+                raise ValueError("invalid envelope")
+            inner = raw if isinstance(raw, list) else parse.unwrap(raw)
             if isinstance(inner, str):
                 inner = json.loads(inner)
         except (ValueError, TypeError) as exc:
             raise ProviderError(f"{self.server}: invalid JSON mail result") from exc
         if not isinstance(inner, (dict, list)):
             raise ProviderError(f"{self.server}: invalid JSON mail result")
+        if isinstance(inner, dict) and (inner.get("isError") or inner.get("ok") is False or "error" in inner or inner.get("truncated")):
+            raise ProviderError(f"{self.server}: {str(inner.get('error') or 'MCP mail call failed')[:100]}")
         return inner
 
     @property
@@ -120,27 +127,22 @@ class GenericMcpMailProvider(MailProvider):
         else:
             if inner.get("connection_required"):
                 raise ProviderError(f"{self.server}: mail connection required")
-            if "messages" not in inner and "resultSizeEstimate" not in inner:
-                raise ProviderError(f"{self.server}: mail search response has no messages field")
-            items = inner.get("messages") or []
+            items = inner.get("messages")
+            if items is None:
+                items = []
             next_token = str(inner.get("nextPageToken") or inner.get("next_page_token") or "")
         if not isinstance(items, list):
             raise ProviderError(f"{self.server}: mail search messages field is invalid")
         if next_token and "{page_token}" not in (self.mapping["search"].get("args") or {}).values():
             raise ProviderError(f"{self.server}: mail search has more pages but no page_token mapping")
-        # Some Gmail MCP servers list only IDs. Hydrate before triage and keep
-        # the thread ID from the listing if a bounded read omits it.
-        messages = []
-        for item in items:
-            if not isinstance(item, dict) or not item.get("id"):
-                continue
-            message = _json_message(item)
-            if not (message.subject and message.sender and message.epoch):
-                read = self.read(message.id)
-                read.thread_id = read.thread_id or message.thread_id
-                message = read
-            messages.append(message)
-        return messages, next_token
+        return [_json_message(item) for item in items if isinstance(item, dict) and item.get("id")], next_token
+
+    def hydrate_search_result(self, message: MailMessage) -> MailMessage:
+        if message.subject and message.sender and message.epoch:
+            return message
+        read = self.read(message.id)
+        read.thread_id = read.thread_id or message.thread_id
+        return read
 
     def search_batch(self, query: str, *, max_results: int, page_token: str = "") -> tuple[list[MailMessage], str]:
         messages: list[MailMessage] = []
@@ -162,7 +164,7 @@ class GenericMcpMailProvider(MailProvider):
             messages, token = self.search_batch(query, max_results=max_results)
             if token:
                 raise ProviderError(f"{self.server}: mail search exceeds max_results")
-            return messages
+            return [self.hydrate_search_result(message) for message in messages]
         raw, _ = self._invoke("search", query=query, max_results=self._page_size(max_results), page_token="")
         text = parse.content_texts(raw)
         return [
@@ -186,7 +188,7 @@ class GenericMcpMailProvider(MailProvider):
             if not item or not (item.get("id") or message_id):
                 raise ProviderError(f"{self.server}: invalid mail read response")
             if item.get("connection_required"):
-                raise ProviderError(f"{self.server}: mail connection required")
+                raise PermissionError(f"{self.server}: mail connection required")
             return _json_message(item, message_id=message_id)
         detail = parse.parse_read_text(parse.content_texts(raw))
         if not detail:

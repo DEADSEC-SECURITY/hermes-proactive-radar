@@ -128,13 +128,54 @@ def test_reviewed_reply_maps_to_broker_and_never_claims_mail_was_sent():
 
 @pytest.mark.parametrize("raw", [
     {"ok": True, "result": "not JSON"},
-    {"ok": True, "result": json.dumps({"unexpected": True})},
+    {"ok": True, "result": json.dumps({"messages": "bad format"})},
+    {"ok": True, "result": {"isError": True, "content": []}},
     {"ok": True, "result": json.dumps({"messages": []}), "truncated": True},
 ])
 def test_malformed_or_truncated_native_result_fails_closed(raw):
     provider = GenericMcpMailProvider(lambda *_a, **_kw: raw, "apollo-gmail", MAPPING)
     with pytest.raises(ProviderError):
         provider.search("in:inbox")
+
+
+@pytest.mark.parametrize("value", [{}, {"resultSizeEstimate": 0}, {"unread_count": 0}])
+def test_empty_json_results_from_existing_mappings(value):
+    provider = GenericMcpMailProvider(
+        lambda *_args, **_kwargs: {"ok": True, "result": value}, "gmail", MAPPING)
+    assert provider.search("in:inbox") == []
+
+
+def test_unreadable_message_is_recorded_after_bounded_retries(store):
+    cfg = active_config()
+    store.add_source(source_id="gmail", kind="gmail", account_ref="me@example.test", resource_scope={}, retention_days=30,
+                     now=NOW.isoformat())
+    reads = []
+
+    def call(_server, tool, args, *, timeout):
+        if tool == "gmail_search":
+            return {"messages": [{"id": "missing"}, {"id": "next"}]}
+        mid = args["message_id"]
+        reads.append(mid)
+        if mid == "missing":
+            return {"ok": False, "error": "message not found"}
+        return {"id": mid, "subject": "Reservation", "from": "sender@example.test",
+                "internalDate": int(NOW.timestamp() * 1000) - 1000, "text": "Please confirm."}
+
+    provider = GenericMcpMailProvider(call, "gmail", MAPPING)
+    for attempt in range(1, 4):
+        now = NOW + timedelta(minutes=5 * (attempt - 1))
+        result = GmailSource(store.get_source("gmail"), cfg, store, provider=provider).sync(now)
+        store.update_source_cursor("gmail", result.cursor, now.isoformat(), success=result.error is None)
+        if attempt < 3:
+            assert result.error and result.cursor["read_failures"] == {"missing": attempt}
+            assert "after_epoch" not in result.cursor
+
+    assert result.error is None and (result.added, result.ignored) == (1, 1)
+    assert "read_failures" not in result.cursor
+    assert result.cursor["after_epoch"] == int(NOW.timestamp())
+    assert reads == ["missing", "missing", "missing", "next"]
+    [skipped] = store.list_signals(status="ignored")
+    assert (skipped["external_ref"], skipped["triage_reason"]) == ("missing", "gmail_read_failed")
 
 
 def test_broker_reconnection_is_a_read_error_not_an_empty_mailbox():

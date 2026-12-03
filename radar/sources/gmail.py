@@ -16,6 +16,7 @@ log = logging.getLogger(__name__)
 
 RAW_HOLD_HOURS = 48
 CURSOR_OVERLAP_SECONDS = 180
+MAX_READ_ATTEMPTS = 3
 INBOX_AND_SENT = "{in:inbox in:sent}"  # Gmail's OR group
 
 
@@ -102,6 +103,8 @@ class GmailSource(SourceAdapter):
         """Returns ``added`` | ``ignored`` | ``duplicate``."""
         if self.store.signal_exists(self.id, message.id):
             return "duplicate"
+        if read_body:
+            message = self.provider.hydrate_search_result(message)
         head = self._signal_from(message, now_dt, with_body=False)
         if head["meta"].get("owner_sent"):
             if not message.thread_id and read_body:
@@ -148,22 +151,37 @@ class GmailSource(SourceAdapter):
     def _ingest_batch(self, messages: list[MailMessage], result: SyncResult, now_dt: datetime) -> float:
         messages.sort(key=lambda m: m.epoch or 0)
         max_epoch = 0.0
+        failures = dict(result.cursor.get("read_failures") or {})
         for message in messages:
             result.seen += 1
             try:
                 outcome = self.ingest_message(message, now_dt)
-            except Exception as exc:
-                log.warning("gmail ingest failed for %s: %s", message.id, exc)
-                # Do not advance beyond a message that was never stored. A later
-                # timestamp would otherwise hide it from the next Gmail search.
-                result.error = f"gmail ingest failed for one message: {str(exc)[:200]}"
-                break
+            except ProviderError as exc:
+                attempts = failures.get(message.id, 0) + 1
+                if attempts < MAX_READ_ATTEMPTS:
+                    failures[message.id] = attempts
+                    result.error = f"gmail read failed: {str(exc)[:200]}"
+                    break
+                log.warning("skipping unreadable Gmail message %s after %d attempts: %s", message.id, attempts, exc)
+                signal = self._signal_from(message, now_dt, with_body=False)
+                self.store.add_signal(
+                    signal_id=signal["id"], source_id=self.id, kind="email", occurred_at=signal["occurred_at"],
+                    external_ref=message.id, group_key=signal["group_key"], title=signal["title"], snippet=signal["snippet"],
+                    meta=signal["meta"], fingerprint=signal["fingerprint"], now=iso(now_dt), triage_status="ignored",
+                    triage_reason="gmail_read_failed", expires_at=self.signal_expiry(now_dt),
+                )
+                outcome = "ignored"
+            failures.pop(message.id, None)
             if outcome == "added":
                 result.added += 1
             elif outcome == "ignored":
                 result.ignored += 1
             if message.epoch:
                 max_epoch = max(max_epoch, message.epoch)
+        if failures:
+            result.cursor["read_failures"] = failures
+        else:
+            result.cursor.pop("read_failures", None)
         return max_epoch
 
     def _sync_search_window(self, result: SyncResult, now_dt: datetime, limit: int) -> None:
@@ -196,6 +214,7 @@ class GmailSource(SourceAdapter):
             result.cursor["search_window"] = {**window, "page_token": next_token}
         else:
             result.cursor.pop("search_window")
+            result.cursor.pop("read_failures", None)
             result.cursor["after_epoch"] = window["before"]
 
     def sync(self, now_dt: datetime) -> SyncResult:
@@ -213,6 +232,8 @@ class GmailSource(SourceAdapter):
                     result.cursor["after_epoch"] = max_epoch
                 elif not result.error and not previous:
                     result.cursor["after_epoch"] = now_dt.timestamp()
+                if not result.error:
+                    result.cursor.pop("read_failures", None)
         except (ProviderError, PermissionError) as exc:
             result.error = str(exc)[:300]
 
