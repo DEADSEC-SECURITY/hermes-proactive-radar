@@ -9,7 +9,10 @@ import yaml
 
 import hermes_cli.plugins as host_plugins
 import toolsets
-from tools.mcp_tool_schema import mcp_prefixed_tool_name
+try:
+    from tools.mcp.schema import mcp_prefixed_tool_name
+except ModuleNotFoundError:  # Hermes releases before MCP moved into a package
+    from tools.mcp_tool_schema import mcp_prefixed_tool_name
 from tools.tool_search_validation import normalize_tool_call_entries
 
 from radar.jobs import firewall

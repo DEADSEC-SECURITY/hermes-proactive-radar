@@ -69,22 +69,30 @@ def test_the_state_database_has_the_shape_lineage_reads(state):
     assert {"conversation_id", "holder", "expires_at"} <= leases
 
 
-def test_the_state_database_can_be_read_only_and_archives_a_session(state):
+def test_the_state_database_can_be_read_only_and_archives_a_session(state, monkeypatch):
     from hermes_state import SessionDB
 
     db, path = state
     assert "read_only" in inspect.signature(SessionDB.__init__).parameters
-    assert list(inspect.signature(SessionDB.set_session_archived).parameters)[1:3] == ["session_id", "archived"]
+    from radar.jobs.service import host_archive_session
+    monkeypatch.setattr("hermes_constants.get_hermes_home", lambda: path.parent)
     db.create_session("job-1", source="cli")
-    assert db.set_session_archived("job-1", True) in (True, 1)
+    assert host_archive_session("job-1")
+    with sqlite3.connect(path) as conn:
+        assert conn.execute("SELECT archived FROM sessions WHERE id='job-1'").fetchone()[0]
 
 
 def test_session_search_keeps_the_parameters_and_envelope_recall_uses(state):
     from tools.session_search_tool import session_search
 
     assert {"query", "limit", "role_filter", "session_id", "around_message_id", "window"} <= set(inspect.signature(session_search).parameters)
-    db, _ = state
-    answer = json.loads(session_search(query="nothing here", limit=1, db=db))
+    db, path = state
+    if "persistence" in inspect.signature(session_search).parameters:
+        from persistence_assembly import open_persistence_reader
+        with open_persistence_reader(path.parent) as reader:
+            answer = json.loads(session_search(query="nothing here", limit=1, persistence=reader))
+    else:
+        answer = json.loads(session_search(query="nothing here", limit=1, db=db))
     assert answer["success"] is True and isinstance(answer.get("results"), list)
 
 
@@ -125,6 +133,9 @@ def test_the_panel_routes_are_behind_the_dashboards_auth():
 
 
 def test_discovery_reads_the_cache_the_host_writes():
-    from tools import mcp_schema_cache
+    try:
+        from tools.mcp import schema_cache as mcp_schema_cache
+    except ImportError:
+        from tools import mcp_schema_cache
 
     assert mcp_schema_cache._CACHE_FILENAME == "mcp_schema_cache.json"

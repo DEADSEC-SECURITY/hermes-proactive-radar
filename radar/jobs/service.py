@@ -331,7 +331,13 @@ def host_archive_session(session_id: str) -> bool:
     """Archive one session in the host's store through its own API (the deliberate archive: the row and its
     compression lineage are hidden from the session lists, messages kept, the UI told)."""
     from hermes_constants import get_hermes_home  # type: ignore[import-not-found]  # host package
-    from hermes_state import SessionDB  # type: ignore[import-not-found]
+    try:
+        from persistence_assembly import open_persistence, profile_scope
+    except ImportError:  # Legacy host without the persistence API
+        from hermes_state import SessionDB
+    else:
+        with open_persistence(profile_scope(home=get_hermes_home())) as store:
+            return store.sessions.set_archived(session_id, True).changed
 
     db = SessionDB(db_path=get_hermes_home() / "state.db")
     try:
