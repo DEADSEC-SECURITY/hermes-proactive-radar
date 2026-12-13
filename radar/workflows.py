@@ -175,6 +175,57 @@ def retry(source, now, limit):
     return ok
 
 
+def queue_default_history(source, *, messages, start, until):
+    """Checkpoint a complete pre-switch search and its cursor in one transaction.
+
+    An empty workflow reserves an ID for ordinary Radar triage, even after
+    the account switches to custom processing. The caller must finish paging
+    the whole search before calling this function.
+    """
+    if not messages or not all(isinstance(mid, str) and mid for mid in messages):
+        raise ValueError("Expected a complete snapshot of message IDs")
+    store = source.store
+    key = _key(store, source.id, source.address)
+    with store.transaction() as db:
+        current = store.get_source(source.id)
+        cursor = current["cursor"]
+        if (_route(store, key) or not current["enabled"] or current["account_ref"].lower() != key[-1]
+                or int(cursor.get("after_epoch", 0)) != start or until <= start):
+            raise ValueError("Account routing or cursor changed during search")
+        stamp = iso(source.clock())
+        db.executemany("INSERT OR IGNORE INTO mail_deliveries VALUES (?,?,?,?,?,'',?,NULL,NULL)",
+                       [(*key, mid, stamp) for mid in messages])
+        db.execute("UPDATE sources SET cursor_json=?, updated_at=?, revision=revision+1 WHERE " +
+                   _SCOPE + " AND id=?", (json.dumps({**cursor, "after_epoch": until}),
+                                         stamp, *store._scope_values, source.id))
+    source.row = store.get_source(source.id)
+
+
+def process_default_history(source, now, limit=5):
+    """Drain pre-switch IDs in small batches after live mail, without starting tracker runs."""
+    if source.config.get("mode") != "active":
+        return
+    key = _key(source.store, source.id, source.address)
+    db = source.store.db
+    rows = db.execute("SELECT message FROM mail_deliveries WHERE " + _ACCOUNT +
+                      " AND workflow='' AND run_id IS NULL ORDER BY created LIMIT ?", (*key, limit)).fetchall()
+    for row in rows:
+        mid = row["message"]
+        try:
+            if not source.store.signal_exists(source.id, mid):
+                message = source.provider.read(mid)
+                if message.id != mid:
+                    raise ValueError("Unexpected message ID")
+                source.ingest_message(message, now, read_body=False, from_workflow=True)
+        except Exception:
+            db.execute("UPDATE mail_deliveries SET created=? WHERE " + _MESSAGE +
+                       " AND workflow='' AND run_id IS NULL", (iso(now), *key, mid))
+            log.warning("Deferred one historical Gmail reference for a later Radar cycle")
+            continue
+        db.execute("UPDATE mail_deliveries SET run_id='radar', accepted=? WHERE " + _MESSAGE +
+                   " AND workflow=''", (iso(now), *key, mid))
+
+
 def _process(ctx, runtime, data, origin):
     """Only a real, matching trigger can return the original payload for normal processing."""
     expected = f"plugin_trigger:{ctx.plugin_id}:{NEW}:1:{origin['workflow']}"

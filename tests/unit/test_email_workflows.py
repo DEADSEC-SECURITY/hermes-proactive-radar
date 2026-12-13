@@ -179,3 +179,23 @@ def test_connector_truncation_and_safe_attachment_metadata_reach_the_workflow(st
     assert payload["truncated"] and len(payload["body"]) == 20000
     assert payload["attachments"] == ["order.pdf"] and payload["cc"] == "user@example.org"
     assert "private-bytes" not in str(payload) and "sensitive" not in str(payload)
+
+
+def test_complete_history_is_reserved_atomically_and_never_hits_the_new_workflow(store):
+    host = Host()
+    _, work, _ = setup(store, host)
+    with pytest.raises(ValueError, match="cursor"):
+        workflows.queue_default_history(work, messages=["old"], start=5, until=9)
+    workflows.queue_default_history(work, messages=["old", "retry"], start=0, until=9)
+    assert work.cursor["after_epoch"] == 9
+    enable(store)
+    work.provider.search = lambda *a, **kw: [mail("old"), mail("new")]
+    work.provider.read = lambda mid: mail(mid if mid == "old" else "wrong")
+    work.sync(NOW)
+    assert [x["payload"]["message_id"] for x in host.events.values()] == ["new"]
+    assert sum(x["pending"] for x in workflows.choices(store)["accounts"]) == 1
+    work.provider.read = mail
+    work.sync(NOW)
+    assert {s["external_ref"] for s in store.list_signals()} == {"old", "retry"}
+    assert len(host.events) == 1
+    assert not any(x["pending"] for x in workflows.choices(store)["accounts"])

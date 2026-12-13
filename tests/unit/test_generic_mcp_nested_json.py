@@ -74,7 +74,8 @@ def test_full_format_html_only_mail_keeps_visible_text():
     assert provider.read("ab12").body == "Confirm by Friday"
 
 
-def test_oversized_full_read_retries_bounded_plain_text():
+@pytest.mark.parametrize("code", ["gmail_message_too_large", "gmail_message_invalid"])
+def test_rejected_full_read_retries_bounded_plain_text(code):
     seen = []
     mapping = {**MAPPING, "read": {**MAPPING["read"],
                                     "args": {**MAPPING["read"]["args"], "format": "full"}}}
@@ -82,7 +83,7 @@ def test_oversized_full_read_retries_bounded_plain_text():
     def call(_server, _tool, args, *, timeout):
         seen.append(dict(args))
         if args.get("format") == "full":
-            return {"ok": False, "error": "gmail_message_too_large"}
+            return {"ok": False, "error": code}
         return {"ok": True, "result": json.dumps({"id": "ab12", "headers": {
             "from": "Friend <friend@example.test>", "subject": "Long note",
             "date": "Sun, 29 Nov 2026 12:00:00 +0000"}, "text": "Read the summary."})}

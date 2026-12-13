@@ -156,11 +156,11 @@ class GenericMcpMailProvider(MailProvider):
         raw, parser = self._invoke("read", message_id=message_id)
         if parser == "json":
             # Apollo's bounded full read carries Gmail's receipt timestamp, but
-            # refuses unusually large MIME trees. Its plain-text read remains
+            # can reject oversized or malformed MIME trees. Its plain-text read remains
             # bounded and is enough to classify that message without losing it.
             read_args = (self.mapping.get("read") or {}).get("args") or {}
             if (isinstance(raw, dict) and raw.get("ok") is False
-                    and raw.get("error") == "gmail_message_too_large"
+                    and raw.get("error") in ("gmail_message_too_large", "gmail_message_invalid")
                     and read_args.get("format") == "full"):
                 raw, _ = self._invoke("read", message_id=message_id, omit_args=("format",))
             inner = self._json_result(raw)

@@ -183,6 +183,7 @@ class GmailSource(SourceAdapter):
                 result.ignored += 1
             if message.epoch:
                 max_epoch = max(max_epoch, message.epoch)
+        workflows.process_default_history(self, now_dt, min(limit, 5))
         if max_epoch:
             result.cursor["after_epoch"] = max_epoch
         elif not result.error and not result.cursor.get("after_epoch"):
