@@ -151,6 +151,7 @@ def _message(msg: dict[str, Any], *, message_id: str = "", body: str | None = No
         id=str(msg.get("id") or message_id), thread_id=str(msg.get("threadId") or ""), subject=headers.get("subject", ""),
         sender=headers.get("from", ""), to=headers.get("to", ""), date=headers.get("date", ""), epoch=parse.parse_date(headers.get("date", "")),
         snippet=" ".join((text or str(msg.get("snippet") or "")).split())[:500], body=text[:MAX_BODY],
+        headers={"cc": headers.get("cc", "")}, truncated=len(text) > MAX_BODY,
         labels=[str(l) for l in msg.get("labelIds") or []], attachments=gmail_attachments(msg) if body is not None else [],
     )
 
@@ -369,6 +370,7 @@ class ScriptMailProvider(MailProvider):
             id=str(item.get("id") or ""), thread_id=str(item.get("threadId") or ""), subject=str(item.get("subject") or ""),
             sender=str(item.get("from") or ""), to=str(item.get("to") or ""), date=str(item.get("date") or ""),
             epoch=parse.parse_date(str(item.get("date") or "")), snippet=" ".join((text or str(item.get("snippet") or "")).split())[:500],
+            headers={"cc": str(item.get("cc") or "")}, truncated=len(text) > MAX_BODY,
             body=text[:MAX_BODY], labels=[str(l) for l in item.get("labels") or []],
         )
 
@@ -485,6 +487,7 @@ class MappedCliMailProvider(MailProvider):
         if with_body and parse.looks_like_html(body):
             body = parse.html_to_text(body)
         return MailMessage(id=get("id"), thread_id=get("thread_id"), subject=get("subject"), sender=get("sender"), to=get("to"), date=get("date"),
+                           headers={"cc": get("cc")}, truncated=len(body) > MAX_BODY,
                            epoch=parse.parse_date(get("date")), snippet=" ".join((body or get("snippet")).split())[:500], body=body[:MAX_BODY])
 
     def search(self, query: str, *, max_results: int = 20) -> list[MailMessage]:
@@ -497,8 +500,8 @@ class MappedCliMailProvider(MailProvider):
         if not items:
             raise ProviderError(f"unreadable message {message_id}")
         message = self._message(items[0], spec, with_body=True)
-        return message if message.id else MailMessage(id=message_id, subject=message.subject, sender=message.sender, to=message.to, date=message.date,
-                                                      epoch=message.epoch, snippet=message.snippet, body=message.body)
+        message.id = message.id or message_id
+        return message
 
     def thread(self, thread_id: str, *, max_chars: int = 4000) -> str:
         if not _argv(self.mapping.get("thread")):

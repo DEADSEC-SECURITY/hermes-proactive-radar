@@ -110,6 +110,26 @@ The full walkthrough, including Gmail push, GitHub and command-line connectors, 
 
 # The technical detail
 
+## Send new email to a Hermes workflow
+
+**Default Radar** keeps the existing pipeline for each Gmail account. The optional workflow mode requires a Hermes build with [workflow plugin blocks](https://github.com/NousResearch/hermes-agent/pull/161313), the Radar gateway running and active mode. Older hosts can still use default processing.
+
+1. In **Workflows**, create a workflow and choose **Plugins → New Email**. Connect the trigger to your first step and save. You can remove the manual entry if you only want email runs.
+2. In **Radar → Email processing**, select **Custom workflow** with the saved workflow's name for the account and choose **Save**. If the workflow hasn't appeared yet, refresh after the gateway's next scheduler cycle.
+3. Check the run in Workflows. Choose **Default Radar** and save to restore normal handling of new messages for that account.
+
+The workflow receives newly discovered inbound Gmail messages before Radar filters them. The Gmail source's labels, initial lookback and cursor still apply. Sent mail, drafts and existing Radar signals do not start runs. **The workflow owns all handling** for these messages. Connect a branch to **Process with Radar** to send the original message through ordinary triage once. This action requires a live New Email run and rejects manual or test input.
+
+For example, check for a shipment notification and validate its tracking number before writing to a parcel tracker. For an application update, match the employer and role to a single application before changing its status. Ask for approval on uncertain matches. A remaining branch can use **Process with Radar**. Configure those tracker steps and permissions in your workflow.
+
+### Event data and retries
+
+The version 1 payload contains `account`, `source_id`, `message_id`, `thread_id`, `sender`, `to`, `cc`, `date`, `received_at`, `subject`, `snippet`, `body`, `truncated`, `labels`, `attachments` and `version`. Fields reflect what the provider returns. The snippet is limited to 2,000 characters and the normalized body to 64,000. Current connectors often cap the body at 20,000 characters. Check `truncated` before relying on complete content. Attachments are names only. Use paths like `payload.subject` in conditions.
+
+**Privacy** — Hermes stores message content in workflow run history. Treat email text as untrusted input and limit each agent's tools to what the step needs. Radar's signal expiry does not clear Hermes history.
+
+Radar records a message reference before requesting a run. If Hermes is unavailable or a receipt is lost, Radar retries with the same delivery ID and shows a pending count. Changing the account's destination holds pending references until you select their original workflow again. Once Hermes accepts a run, inspect later failures in Workflows. Keep tracker writes idempotent.
+
 ## Pipeline
 
 ```

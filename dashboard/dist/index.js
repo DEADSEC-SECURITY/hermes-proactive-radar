@@ -785,9 +785,50 @@ function Patterns({ patterns, t, onFeedback, onInspect }) {
   ] })
 }
 
+function EmailAccount({ item, targets, active, es, refresh }) {
+  const [choice, setChoice] = useState(item.workflow)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const missing = choice && !targets.some(x => x.id === choice)
+  const apply = async () => {
+    setBusy(true); setError('')
+    try {
+      await put('/email-processing', { account: item.account, source: item.source, workflow: choice })
+      await refresh()
+    } catch (err) {
+      setError(String(err.message || err))
+    } finally { setBusy(false) }
+  }
+  return jsxs('div', { className: 'rd-actions', style: { flexWrap: 'wrap', marginBlock: '8px' }, children: [
+    jsx('strong', { children: item.account }),
+    jsxs('select', { 'aria-label': item.account, className: 'rd-ghost', style: { maxWidth: '100%', colorScheme: 'inherit' },
+      disabled: busy, value: choice, onChange: event => setChoice(event.target.value), children: [
+        jsx('option', { value: '', children: es ? 'Radar predeterminado' : 'Default Radar' }),
+        missing ? jsx('option', { value: choice, disabled: true, children: (es ? 'No disponible · ' : 'Unavailable · ') + choice }) : null,
+        ...targets.map(x => jsx('option', { value: x.id, children: (es ? 'Flujo · ' : 'Custom workflow · ') + x.name + ' (' + x.id + ')' }, x.id)),
+      ] }),
+    jsx('button', { type: 'button', className: 'rd-ghost', disabled: busy || !!missing || choice === item.workflow || (!!choice && !active),
+      onClick: apply, children: es ? 'Guardar' : 'Save' }),
+    item.pending ? jsx('span', { role: 'status', children: item.pending + (es ? ' pendientes de entrega' : ' pending delivery') }) : null,
+    error ? jsx('span', { role: 'alert', children: error }) : null,
+  ] })
+}
+
+function EmailProcessing({ settings, es, active, refresh }) {
+  return jsxs('section', { className: 'rd-banner', style: { display: 'block', maxHeight: '35vh', overflow: 'auto' }, children: [
+    jsx('p', { children: es
+      ? 'Guarda un flujo con New Email. El flujo recibe el mensaje antes del filtro y guarda su contenido en el historial. Usa Process with Radar para devolver mensajes a Radar.'
+      : 'Save a workflow with New Email. It receives mail before filtering and stores message content in run history. Use Process with Radar to send selected messages back for normal triage.' }),
+    active ? null : jsx('p', { children: es ? 'Activa Radar para iniciar los flujos.' : 'Activate Radar to start workflows.' }),
+    ...settings.accounts.map(item => jsx(EmailAccount, { item, targets: settings.targets, es, active, refresh }, item.source + ':' + item.account + ':' + item.workflow)),
+  ] })
+}
+
 function RadarPage() {
   const { data, isLoading, error, refetch } = useBoard()
   const [tab, setTab] = useState('tasks')
+  const [mailOpen, setMailOpen] = useState(false)
+  const mail = data && data.email_processing
   const onTabKey = (e) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
     e.preventDefault()
@@ -871,8 +912,13 @@ function RadarPage() {
         jsxs('button', { type: 'button', id: 'radar-tab-tasks', role: 'tab', 'aria-controls': 'radar-panel-tasks', 'aria-selected': tab === 'tasks', className: 'rd-tab', onClick: () => setTab('tasks'), children: [t.taskTab, jsx('span', { children: String(tasks.length) })] }),
         jsxs('button', { type: 'button', id: 'radar-tab-rules', role: 'tab', 'aria-controls': 'radar-panel-rules', 'aria-selected': tab === 'rules', className: 'rd-tab', onClick: () => setTab('rules'), children: [t.rulesTab, jsx('span', { children: String((data && data.preferences || []).length) })] }),
       ] }),
-      jsx('div', { className: 'rd-actions', children: jsx('button', { className: 'rd-ghost', onClick: () => refetch(), children: t.refresh }) }),
+      jsxs('div', { className: 'rd-actions', children: [
+        mail && mail.accounts.length ? jsx('button', { type: 'button', className: 'rd-ghost', 'aria-expanded': mailOpen,
+          onClick: () => setMailOpen(!mailOpen), children: language === 'es' ? 'Procesamiento del correo' : 'Email processing' }) : null,
+        jsx('button', { className: 'rd-ghost', onClick: () => refetch(), children: t.refresh }),
+      ] }),
     ] }),
+    mailOpen && mail ? jsx(EmailProcessing, { settings: mail, active: data.mode === 'active', es: language === 'es', refresh: refetch }) : null,
     feedback && feedback.text ? jsx('div', { className: cn('rd-banner', feedback.err && 'err'), children: feedback.text }) : null,
     jsx(ScrollArea, { className: 'min-h-0 flex-1', children: tab === 'tasks' ? jsxs('div', { className: 'rd-board', id: 'radar-panel-tasks', role: 'tabpanel', 'aria-labelledby': 'radar-tab-tasks', children: [
       jsxs('div', { className: 'rd-summary', children: [

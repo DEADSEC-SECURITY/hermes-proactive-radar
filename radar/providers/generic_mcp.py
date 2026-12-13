@@ -24,6 +24,15 @@ _PARSERS = ("gmail_text", "text", "json")
 def _json_message(item: dict[str, Any], *, message_id: str = "") -> MailMessage:
     """Accept both flat MCP results and Gmail-style results with nested headers."""
     headers = item.get("headers") if isinstance(item.get("headers"), dict) else {}
+    headers = {str(k).lower(): v for k, v in headers.items()}
+    attachments = item.get("attachments")
+    names = []
+    if isinstance(attachments, list):
+        for attachment in attachments:
+            if isinstance(attachment, dict):
+                name = attachment.get("filename") or attachment.get("name")
+                if isinstance(name, str) and name:
+                    names.append(name)
     date = str(item.get("date") or headers.get("date") or "")
     epoch = parse.parse_date(date)
     received_ms = str(item.get("internalDate") or item.get("internal_date") or "")
@@ -43,6 +52,8 @@ def _json_message(item: dict[str, Any], *, message_id: str = "") -> MailMessage:
         sender=str(item.get("from") or item.get("sender") or headers.get("from") or ""),
         to=str(item.get("to") or headers.get("to") or ""),
         date=date, epoch=epoch, body=body[:20000], snippet=snippet[:500],
+        truncated=len(body) > 20000 or item.get("truncated") is True,
+        headers={"cc": str(item.get("cc") or headers.get("cc") or "")}, attachments=names,
         labels=[str(label) for label in (item.get("labelIds") or item.get("label_ids") or []) if isinstance(label, str)],
     )
 
@@ -159,12 +170,15 @@ class GenericMcpMailProvider(MailProvider):
             if item.get("connection_required"):
                 raise ProviderError(f"{self.server}: mail connection required")
             return _json_message(item, message_id=message_id)
-        detail = parse.parse_read_text(parse.content_texts(raw))
+        text = parse.content_texts(raw)
+        detail = parse.parse_read_text(text)
         if not detail:
             raise ProviderError(f"unreadable message {message_id}")
         body = detail.get("body") or ""
         return MailMessage(id=message_id, thread_id=detail.get("thread_id") or "", subject=detail.get("subject") or "",
                            sender=detail.get("sender") or "", date=detail.get("date") or "", body=body[:20000],
+                           to=detail.get("to") or "", headers={"cc": parse.header_field(text.split("\n\n", 1)[0], "Cc")},
+                           truncated=len(body) > 20000,
                            snippet=" ".join(body.split())[:500], epoch=parse.parse_date(detail.get("date") or ""))
 
     def thread(self, thread_id: str, *, max_chars: int = 4000) -> str:

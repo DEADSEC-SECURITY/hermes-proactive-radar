@@ -23,6 +23,7 @@ class MailMessage:
     labels: list[str] = field(default_factory=list)
     attachments: list[str] = field(default_factory=list)
     headers: dict[str, str] = field(default_factory=dict)
+    truncated: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         return {

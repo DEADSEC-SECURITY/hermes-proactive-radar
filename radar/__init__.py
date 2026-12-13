@@ -623,6 +623,8 @@ def adapter_factory(ctx, platform: str):
 
 def register(ctx):
     """Public Hermes entry point; it never imports or alters the core."""
+    from .workflows import register_blocks
+    register_blocks(ctx, _runtime)
     ctx.register_tool(name="radar_status", toolset="radar", schema=tools.STATUS, handler=lambda a, **k: status(ctx, **k))
     ctx.register_tool(name="radar_tasks", toolset="radar", schema=tools.TASKS, handler=lambda a, **k: tasks_tool(ctx, a, **k))
     ctx.register_tool(name="radar_resolve", toolset="radar", schema=tools.RESOLVE, handler=lambda a, **k: resolve_tool(ctx, a, **k))

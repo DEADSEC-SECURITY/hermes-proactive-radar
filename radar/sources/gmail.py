@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import uuid4
 
+from .. import workflows
 from ..pipeline.correlate import OPEN_STATUSES
 from ..pipeline.triage import TriageDecision, triage_signal
 from ..providers.base import MailMessage, MailProvider, ProviderError
@@ -27,8 +28,9 @@ def address_of(sender: Any) -> str:
 class GmailSource(SourceAdapter):
     kind = "gmail"
 
-    def __init__(self, source_row: dict[str, Any], config: dict[str, Any], store: Any, *, provider: MailProvider, preferences: list[dict[str, Any]] | None = None, **kwargs: Any):
+    def __init__(self, source_row: dict[str, Any], config: dict[str, Any], store: Any, *, provider: MailProvider, workflow_ctx=None, preferences: list[dict[str, Any]] | None = None, **kwargs: Any):
         super().__init__(source_row, config, store, **kwargs)
+        self.workflow_ctx = workflow_ctx
         self.provider = provider
         self.preferences = preferences or []
 
@@ -93,10 +95,14 @@ class GmailSource(SourceAdapter):
         except Exception:
             return False
 
-    def ingest_message(self, message: MailMessage, now_dt: datetime, *, read_body: bool = True) -> str:
+    def ingest_message(self, message: MailMessage, now_dt: datetime, *, read_body: bool = True, from_workflow: bool = False) -> str:
         """Returns ``added`` | ``ignored`` | ``duplicate``."""
         if self.store.signal_exists(self.id, message.id):
             return "duplicate"
+        if not from_workflow:
+            routed = workflows.route(self, message, now_dt)
+            if routed is not None:
+                return routed
         head = self._signal_from(message, now_dt, with_body=False)
         if head["meta"].get("owner_sent"):
             if not message.thread_id and read_body:
@@ -144,6 +150,9 @@ class GmailSource(SourceAdapter):
         result = SyncResult(cursor=dict(self.cursor))
         self.push_requested = False
         limit = int(self.config.get("limits", {}).get("events_per_source_cycle", 100))
+        if not workflows.retry(self, now_dt, limit):
+            result.error = "Pending workflow delivery failed. Check the selected workflow and Radar mode."
+            result.health = {"status": "error", "error": result.error, "at": iso(now_dt)}
         try:
             messages = self.provider.search(self._query(now_dt), max_results=limit)
         except (ProviderError, PermissionError) as exc:
@@ -157,6 +166,10 @@ class GmailSource(SourceAdapter):
             result.seen += 1
             try:
                 outcome = self.ingest_message(message, now_dt)
+            except workflows.PendingDelivery as exc:
+                result.error = str(exc)
+                result.health = {"status": "error", "error": result.error, "at": iso(now_dt)}
+                outcome = "pending"
             except Exception as exc:
                 log.warning("gmail ingest failed for %s: %s", message.id, exc)
                 # Do not advance beyond a message that was never stored. A later

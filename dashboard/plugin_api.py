@@ -22,6 +22,7 @@ PLUGIN_ROOT = Path(__file__).resolve().parent.parent
 if str(PLUGIN_ROOT) not in sys.path:
     sys.path.insert(0, str(PLUGIN_ROOT))
 
+from radar import workflows  # noqa: E402
 from radar.config import _merge, _normalize  # noqa: E402
 from radar.delivery.context import thread_context  # noqa: E402
 from radar.identity import PLUGIN_ID  # noqa: E402
@@ -174,9 +175,27 @@ def board() -> dict[str, Any]:
         "patterns": len(patterns), "preferences": len(preferences), "counts": counts, "muted": len(muted_tasks),
         "suggestions": len(suggestions),
     }
-    return {"generated_at": _iso(now_dt), "language": language, "mode": config.get("mode"), "trust_level": (config.get("trust") or {}).get("level"),
+    return {"email_processing": workflows.choices(store), "generated_at": _iso(now_dt), "language": language, "mode": config.get("mode"), "trust_level": (config.get("trust") or {}).get("level"),
             "tasks": tasks, "muted_tasks": muted_tasks, "patterns": patterns, "preferences": preferences, "suggestions": suggestions,
             "stats": stats, "card_kinds": card_kinds, "timezone": (config.get("owner") or {}).get("timezone", "UTC")}
+
+
+class MailRoute(BaseModel):
+    source: str
+    account: str
+    workflow: str
+
+
+@router.put("/email-processing")
+def set_email_processing(body: MailRoute) -> dict[str, Any]:
+    store, config = _open()
+    if body.workflow and config.get("mode") != "active":
+        raise HTTPException(409, "Activate Radar before enabling workflow delivery")
+    try:
+        workflows.select(store, body.source, body.account, body.workflow)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return workflows.choices(store)
 
 
 @router.post("/card-kinds/{kind_id}/disable")

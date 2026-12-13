@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
+from .workflows import refresh_catalog
 from .config import load_config
 from .ingress.webhook_consumer import WebhookConsumer
 from .jobs.runner import JobRunner
@@ -104,6 +105,7 @@ class Runtime:
         except Exception as exc:
             log.warning("radar configuration not reloaded: %s", exc)
             return False
+        refresh_catalog(self.ctx, self.store)
         digest = canonical_hash(fresh)
         if digest == self._config_hash:
             return False
@@ -144,7 +146,7 @@ class Runtime:
                 # A command-line connector (gws, the Hermes Google script, a mapped tool) needs no MCP client.
                 if kind == "gmail" and (callable(call_mcp) or not needs_mcp(source_cfg)):
                     provider = build_mail_provider(call_mcp, source_cfg, hermes_home=self.hermes_home)
-                    adapters[row["id"]] = GmailSource(row, self.config, self.store, provider=provider, preferences=preferences, clock=self.clock)
+                    adapters[row["id"]] = GmailSource(row, self.config, self.store, provider=provider, workflow_ctx=self.ctx, preferences=preferences, clock=self.clock)
                 elif kind == "calendar" and (callable(call_mcp) or not needs_mcp(source_cfg)):
                     provider = build_calendar_provider(call_mcp, source_cfg, timezone=str(self.config.get("owner", {}).get("timezone") or ""), hermes_home=self.hermes_home)
                     adapters[row["id"]] = CalendarSource(row, self.config, self.store, provider=provider, preferences=preferences, clock=self.clock)

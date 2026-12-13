@@ -64,6 +64,7 @@ class GmailMcpProvider(MailProvider):
             id=message_id, thread_id=detail.get("thread_id") or "", subject=detail.get("subject") or "",
             sender=detail.get("sender") or "", to=detail.get("to") or "", date=detail.get("date") or "",
             epoch=parse.parse_date(detail.get("date") or ""), snippet=" ".join(body.split())[:500],
+            headers={"cc": parse.header_field(text.split("\n\n", 1)[0], "Cc")}, truncated=len(body) > MAX_BODY,
             body=body[:MAX_BODY], attachments=_attachments_from_text(text),
         )
 
