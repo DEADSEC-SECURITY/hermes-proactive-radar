@@ -1,6 +1,7 @@
 """Exercise both sides of the optional trigger with a synthetic provider and real stores."""
 import host_bootstrap  # noqa: F401
 from datetime import datetime, timezone
+from inspect import signature
 
 import pytest
 
@@ -18,7 +19,7 @@ pytestmark = pytest.mark.skipif(not hasattr(PluginContext, "register_workflow_bl
 
 def test_email_branches_in_saved_graph_without_entering_radar_triage(monkeypatch, tmp_path):
     from agent.runtime_scope import bind_profile_scope
-    from hermes_cli.workflows import runner
+    from hermes_cli.workflows import blocks, runner
     from hermes_cli.workflows.store import Store as Graphs
 
     now = datetime.now(timezone.utc)
@@ -34,6 +35,9 @@ def test_email_branches_in_saved_graph_without_entering_radar_triage(monkeypatch
                              store, workflow_ctx=ctx, provider=None)
         workflows.register_blocks(ctx)
         home = get_hermes_home()
+        entry = next(b for b in blocks.catalog(home) if b["block"] == PLUGIN_ID + ":new_email")
+        if "icon" in signature(ctx.register_workflow_block).parameters:
+            assert entry["icon"] == "mail"
         graphs = Graphs(home)
         graphs.save({"id": "intake", "name": "Email intake", "scenario": {"version": 1, "steps": [
             {"id": "inbox", "kind": "plugin_trigger", "config": {"block": PLUGIN_ID + ":new_email", "version": 1}},

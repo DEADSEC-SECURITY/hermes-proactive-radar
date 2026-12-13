@@ -114,7 +114,7 @@ The full walkthrough, including Gmail push, GitHub and command-line connectors, 
 
 **Default Radar** keeps the existing pipeline for each Gmail account. The optional workflow mode requires a Hermes build with [workflow plugin blocks](https://github.com/NousResearch/hermes-agent/pull/161313), the Radar gateway running and active mode. Older hosts can still use default processing.
 
-1. In **Workflows**, create a workflow and choose **Plugins → New Email**. Connect the trigger to your first step and save. You can remove the manual entry if you only want email runs.
+1. In **Workflows**, create a workflow and choose the **New Email** envelope beside the built-in triggers. Connect the trigger to your first step and save. You can remove the manual entry if you only want email runs.
 2. In **Radar → Email processing**, select **Custom workflow** with the saved workflow's name for the account and choose **Save**. If the workflow hasn't appeared yet, refresh after the gateway's next scheduler cycle.
 3. Check the run in Workflows. Choose **Default Radar** and save to restore normal handling of new messages for that account.
 

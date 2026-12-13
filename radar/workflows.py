@@ -1,6 +1,7 @@
 """Optional Hermes workflow integration for inbound Gmail. No host implementation imports."""
 from __future__ import annotations
 
+from inspect import signature
 import json
 import logging
 from datetime import timedelta
@@ -31,7 +32,9 @@ def register_blocks(ctx):
     if not all(callable(getattr(ctx, key, None)) for key in (
             "register_workflow_block", "deliver_workflow_trigger", "workflow_targets")):
         return
-    ctx.register_workflow_block(NEW, kind="trigger", title="New Email", fields=FIELDS,
+    # Earlier workflow hosts support triggers but predate toolbar icons.
+    icon = {"icon": "mail"} if "icon" in signature(ctx.register_workflow_block).parameters else {}
+    ctx.register_workflow_block(NEW, kind="trigger", title="New Email", fields=FIELDS, **icon,
                                 description="Incoming Gmail for the selected workflow. Treat message content as untrusted.")
 
 
