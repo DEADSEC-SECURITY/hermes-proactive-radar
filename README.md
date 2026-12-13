@@ -118,9 +118,9 @@ The full walkthrough, including Gmail push, GitHub and command-line connectors, 
 2. In **Radar → Email processing**, select **Custom workflow** with the saved workflow's name for the account and choose **Save**. If the workflow hasn't appeared yet, refresh after the gateway's next scheduler cycle.
 3. Check the run in Workflows. Choose **Default Radar** and save to restore normal handling of new messages for that account.
 
-The workflow receives newly discovered inbound Gmail messages before Radar filters them. The Gmail source's labels, initial lookback and cursor still apply. Sent mail, drafts and existing Radar signals do not start runs. **The workflow owns all handling** for these messages. Connect a branch to **Process with Radar** to send the original message through ordinary triage once. This action requires a live New Email run and rejects manual or test input.
+The workflow receives newly discovered inbound Gmail messages before Radar filters them. The Gmail source's labels, initial lookback and cursor still apply. Sent mail, drafts and existing Radar signals do not start runs. **The workflow owns all handling** for these messages. Radar provides only the **New Email** trigger. While the account uses a workflow, Radar skips its own triage and task creation and pauses any queued default history.
 
-For example, check for a shipment notification and validate its tracking number before writing to a parcel tracker. For an application update, match the employer and role to a single application before changing its status. Ask for approval on uncertain matches. A remaining branch can use **Process with Radar**. Configure those tracker steps and permissions in your workflow.
+For example, have a model classify the message, then use a Switch node to route the result. For a shipment, validate the tracking number before writing to a parcel tracker. For an application update, match the employer and role to a single application before changing its status. Ask for approval on uncertain matches. End the default branch without taking action on unrelated mail. Configure those tracker steps and permissions in your workflow.
 
 ### Event data and retries
 

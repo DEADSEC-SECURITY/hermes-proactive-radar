@@ -817,8 +817,8 @@ function EmailAccount({ item, targets, active, es, refresh }) {
 function EmailProcessing({ settings, es, active, refresh }) {
   return jsxs('section', { className: 'rd-banner', style: { display: 'block', maxHeight: '35vh', overflow: 'auto' }, children: [
     jsx('p', { children: es
-      ? 'Guarda un flujo con New Email. El flujo recibe el mensaje antes del filtro y guarda su contenido en el historial. Usa Process with Radar para devolver mensajes a Radar.'
-      : 'Save a workflow with New Email. It receives mail before filtering and stores message content in run history. Use Process with Radar to send selected messages back for normal triage.' }),
+      ? 'Guarda un flujo con New Email. El flujo controla todo el procesamiento y guarda el mensaje en el historial. Radar omite el filtro y la creación de tareas.'
+      : 'Save a workflow with New Email. The workflow handles the message and stores it in run history. Radar skips triage and task creation.' }),
     active ? null : jsx('p', { children: es ? 'Activa Radar para iniciar los flujos.' : 'Activate Radar to start workflows.' }),
     ...settings.accounts.map(item => jsx(EmailAccount, { item, targets: settings.targets, es, active, refresh }, item.source + ':' + item.account + ':' + item.workflow)),
   ] })

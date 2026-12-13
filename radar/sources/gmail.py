@@ -95,14 +95,17 @@ class GmailSource(SourceAdapter):
         except Exception:
             return False
 
-    def ingest_message(self, message: MailMessage, now_dt: datetime, *, read_body: bool = True, from_workflow: bool = False) -> str:
+    def ingest_message(self, message: MailMessage, now_dt: datetime, *, read_body: bool = True) -> str:
         """Returns ``added`` | ``ignored`` | ``duplicate``."""
         if self.store.signal_exists(self.id, message.id):
             return "duplicate"
-        if not from_workflow:
-            routed = workflows.route(self, message, now_dt)
-            if routed is not None:
-                return routed
+        routed = workflows.route(self, message, now_dt)
+        if routed is not None:
+            return routed
+        return self._ingest_default(message, now_dt, read_body=read_body)
+
+    def _ingest_default(self, message: MailMessage, now_dt: datetime, *, read_body: bool) -> str:
+        """Only accounts using default handling enter the Radar pipeline."""
         head = self._signal_from(message, now_dt, with_body=False)
         if head["meta"].get("owner_sent"):
             if not message.thread_id and read_body:

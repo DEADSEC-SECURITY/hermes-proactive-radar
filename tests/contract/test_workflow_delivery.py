@@ -1,7 +1,6 @@
 """Exercise both sides of the optional trigger with a synthetic provider and real stores."""
 import host_bootstrap  # noqa: F401
 from datetime import datetime, timezone
-from types import SimpleNamespace
 
 import pytest
 
@@ -17,7 +16,7 @@ pytestmark = pytest.mark.skipif(not hasattr(PluginContext, "register_workflow_bl
                                 reason="This host predates workflow plugin blocks")
 
 
-def test_email_enters_saved_graph_and_explicitly_returns_to_radar(monkeypatch, tmp_path):
+def test_email_branches_in_saved_graph_without_entering_radar_triage(monkeypatch, tmp_path):
     from agent.runtime_scope import bind_profile_scope
     from hermes_cli.workflows import runner
     from hermes_cli.workflows.store import Store as Graphs
@@ -33,16 +32,13 @@ def test_email_enters_saved_graph_and_explicitly_returns_to_radar(monkeypatch, t
                           retention_days=30, enabled=True, operations=["gmail.read"], now=now.isoformat())
         source = GmailSource(store.get_source("configured:work"), {"mode": "active"},
                              store, workflow_ctx=ctx, provider=None)
-        rt = SimpleNamespace(sources={source.id: source}, store=store, clock=lambda: now)
-        workflows.register_blocks(ctx, lambda _: rt)
+        workflows.register_blocks(ctx)
         home = get_hermes_home()
         graphs = Graphs(home)
         graphs.save({"id": "intake", "name": "Email intake", "scenario": {"version": 1, "steps": [
             {"id": "inbox", "kind": "plugin_trigger", "config": {"block": PLUGIN_ID + ":new_email", "version": 1}},
             {"id": "branch", "kind": "if", "config": {"path": "payload.subject", "op": "eq", "value": "Shipped"}},
-            {"id": "ordinary", "kind": "plugin_action", "config": {"block": PLUGIN_ID + ":process_email", "version": 1}},
-        ], "edges": [{"source": "inbox", "target": "branch"},
-                     {"source": "branch", "sourceHandle": "false", "target": "ordinary"}]}})
+        ], "edges": [{"source": "inbox", "target": "branch"}]}})
         workflows.refresh_catalog(ctx, store)
         workflows.select(store, source.id, source.address, "intake")
         # Force a restart between admission and execution.
@@ -56,6 +52,9 @@ def test_email_enters_saved_graph_and_explicitly_returns_to_radar(monkeypatch, t
         assert len(runs) == 2
         for run in runs:
             runner.advance(home, run["id"])
-            assert graphs.read(run["id"])["status"] == "completed"
-        assert [signal["external_ref"] for signal in store.list_signals()] == ["2"]
+            state = graphs.read(run["id"])
+            assert state["status"] == "completed"
+            expected = "true" if state["payload"]["subject"] == "Shipped" else "false"
+            assert state["nodes"]["branch"]["port"] == expected
+        assert not store.list_signals()
     store.close()

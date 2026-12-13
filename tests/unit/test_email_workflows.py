@@ -41,8 +41,7 @@ def setup(store, host):
     sync_configured_sources(store, cfg, NOW)
     sources = {s["id"]: GmailSource(s, cfg, store, workflow_ctx=host, provider=SimpleNamespace(
         read=lambda key: mail(key), search=lambda *args, **kwargs: [])) for s in store.list_sources()}
-    rt = SimpleNamespace(sources=sources, config=cfg, clock=lambda: NOW, store=store)
-    workflows.register_blocks(host, lambda ctx: rt)
+    workflows.register_blocks(host)
     workflows.refresh_catalog(host, store)
     return cfg, sources["configured:work"], sources["configured:home"]
 
@@ -117,24 +116,20 @@ def test_sent_mail_and_drafts_never_trigger_and_large_body_is_bounded(store):
     assert payload["truncated"] and len(payload["body"]) == 64000
 
 
-def test_return_to_radar_requires_live_entry_and_never_retriggers(store):
+def test_only_new_email_is_registered_and_triage_is_bypassed(store, monkeypatch):
     host = Host()
     _, work, _ = setup(store, host)
+    assert list(host.blocks) == ["new_email"]
+    assert host.blocks["new_email"]["kind"] == "trigger"
     enable(store)
-    work.ingest_message(mail(subject="Your order shipped"), NOW)
-    event = next(iter(host.events.values()))
-    process = host.blocks["process_email"]["handler"]
-    origin = {"workflow": "flow", "source": "plugin_trigger:mail-plugin:new_email:1:flow", "test": False}
-    for change in [{"test": True}, {"source": "manual"}, {"source": "plugin_trigger:another:new_email:1:flow"}]:
-        with pytest.raises(ValueError):
-            process(event, {**origin, **change})
-    assert process(event, origin) == {"result": "added"}
-    assert process(event, origin) == {"result": "duplicate"}
-    assert len(host.events) == len(store.list_signals()) == 1
+    monkeypatch.setattr(work, "_ingest_default", lambda *a, **kw: pytest.fail("Unexpected triage"))
+    assert work.ingest_message(mail(subject="Your order shipped"), NOW) == "added"
+    assert len(host.events) == 1
+    assert not store.list_signals()
 
 
 def test_older_host_and_disabled_mode(store):
-    workflows.register_blocks(object(), None)
+    workflows.register_blocks(object())
     host = Host()
     cfg, work, _ = setup(store, host)
     enable(store)
@@ -193,6 +188,10 @@ def test_complete_history_is_reserved_atomically_and_never_hits_the_new_workflow
     work.provider.read = lambda mid: mail(mid if mid == "old" else "wrong")
     work.sync(NOW)
     assert [x["payload"]["message_id"] for x in host.events.values()] == ["new"]
+    assert not store.list_signals()
+    assert sum(x["pending"] for x in workflows.choices(store)["accounts"]) == 2
+    workflows.select(store, work.id, work.address, "")
+    work.sync(NOW)
     assert sum(x["pending"] for x in workflows.choices(store)["accounts"]) == 1
     work.provider.read = mail
     work.sync(NOW)

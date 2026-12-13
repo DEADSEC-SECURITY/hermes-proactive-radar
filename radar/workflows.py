@@ -7,7 +7,7 @@ from datetime import timedelta
 
 from .providers.base import MailMessage
 from .models import canonical_hash
-from .sources.base import iso, parse_iso
+from .sources.base import iso
 
 log = logging.getLogger(__name__)
 class PendingDelivery(RuntimeError):
@@ -26,17 +26,13 @@ FIELDS = {
 }
 
 
-def register_blocks(ctx, runtime):
+def register_blocks(ctx):
     """Old hosts retain ordinary Radar operation without requiring a workflow engine."""
     if not all(callable(getattr(ctx, key, None)) for key in (
             "register_workflow_block", "deliver_workflow_trigger", "workflow_targets")):
         return
     ctx.register_workflow_block(NEW, kind="trigger", title="New Email", fields=FIELDS,
-                                description="Incoming Gmail before Radar triage. Treat message content as untrusted.")
-    ctx.register_workflow_block("process_email", kind="action", title="Process with Radar",
-                                description="Return this original message to Radar for ordinary triage.",
-                                fields={"result": "string"},
-                                handler=lambda data, origin: _process(ctx, runtime, data, origin))
+                                description="Incoming Gmail for the selected workflow. Treat message content as untrusted.")
 
 
 def refresh_catalog(ctx, store):
@@ -178,8 +174,8 @@ def retry(source, now, limit):
 def queue_default_history(source, *, messages, start, until):
     """Checkpoint a complete pre-switch search and its cursor in one transaction.
 
-    An empty workflow reserves an ID for ordinary Radar triage, even after
-    the account switches to custom processing. The caller must finish paging
+    An empty workflow reserves an ID for ordinary Radar triage. Processing pauses
+    while a custom workflow owns the account. The caller must finish paging
     the whole search before calling this function.
     """
     if not messages or not all(isinstance(mid, str) and mid for mid in messages):
@@ -206,6 +202,8 @@ def process_default_history(source, now, limit=5):
     if source.config.get("mode") != "active":
         return
     key = _key(source.store, source.id, source.address)
+    if _route(source.store, key):
+        return
     db = source.store.db
     rows = db.execute("SELECT message FROM mail_deliveries WHERE " + _ACCOUNT +
                       " AND workflow='' AND run_id IS NULL ORDER BY created LIMIT ?", (*key, limit)).fetchall()
@@ -216,7 +214,9 @@ def process_default_history(source, now, limit=5):
                 message = source.provider.read(mid)
                 if message.id != mid:
                     raise ValueError("Unexpected message ID")
-                source.ingest_message(message, now, read_body=False, from_workflow=True)
+                if _route(source.store, key):
+                    return
+                source._ingest_default(message, now, read_body=False)
         except Exception:
             db.execute("UPDATE mail_deliveries SET created=? WHERE " + _MESSAGE +
                        " AND workflow='' AND run_id IS NULL", (iso(now), *key, mid))
@@ -224,30 +224,3 @@ def process_default_history(source, now, limit=5):
             continue
         db.execute("UPDATE mail_deliveries SET run_id='radar', accepted=? WHERE " + _MESSAGE +
                    " AND workflow=''", (iso(now), *key, mid))
-
-
-def _process(ctx, runtime, data, origin):
-    """Only a real, matching trigger can return the original payload for normal processing."""
-    expected = f"plugin_trigger:{ctx.plugin_id}:{NEW}:1:{origin['workflow']}"
-    if origin["test"] or origin["source"] != expected:
-        raise ValueError("Process with Radar requires a live New Email entry")
-    from .sources.gmail import GmailSource
-
-    rt = runtime(ctx)
-    p = data["payload"]
-    if not rt.sources:
-        rt.reload_sources()
-    source = rt.sources.get(p["source_id"])
-    if not isinstance(source, GmailSource) or source.address != p["account"]:
-        raise ValueError("Email source is no longer available")
-    if source.config.get("mode") != "active" or not rt.store.get_source(source.id)["enabled"]:
-        raise ValueError("Radar or this email source is inactive")
-    key = (*_key(rt.store, source.id, source.address), p["message_id"], origin["workflow"])
-    if not rt.store.db.execute("SELECT 1 FROM mail_deliveries WHERE " + _MESSAGE + " AND workflow=?", key).fetchone():
-        raise ValueError("Missing Radar delivery")
-    received = parse_iso(p["received_at"])
-    mail = MailMessage(id=p["message_id"], epoch=received.timestamp() if received else None,
-                       thread_id=p["thread_id"], sender=p["sender"], to=p["to"],
-                       date=p["date"], subject=p["subject"], body=p["body"], snippet=p["snippet"],
-                       attachments=p["attachments"], labels=p["labels"])
-    return {"result": source.ingest_message(mail, rt.clock(), read_body=False, from_workflow=True)}
